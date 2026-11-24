@@ -6,7 +6,7 @@
 | Schema          | `src/core/schemas/auth/auth.schema.ts` (`signInSchema`)        |
 | Servicio        | `src/core/services/auth/signIn.service.ts`                     |
 | Permiso         | Público; solo permite iniciar sesión a cuentas activas con rol |
-| Equivalente API | `POST /api/auth/login → 200 / 400 / 401 / 403 / 500`           |
+| Transporte      | Server Action; no existe un Route Handler equivalente         |
 
 ## Uso desde el front
 
@@ -66,12 +66,14 @@ El acceso se define por **rol**, no por permisos (`member` no tiene permisos en 
 
 ## Errores
 
-| code               | Cuándo                                                                                      | message                                              | HTTP (API) |
-| ------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------- |
-| `VALIDATION_ERROR` | Falla `signInSchema`                                                                        | Datos inválidos                                      | 400        |
-| `UNAUTHORIZED`     | Supabase rechaza las credenciales o la cuenta está bloqueada (`ban_duration`)               | Correo o contraseña incorrectos                      | 401        |
-| `FORBIDDEN`        | Credenciales válidas, pero `profiles.status ≠ 'active'` o sin rol activo (`admin`/`member`) | Tu cuenta no tiene acceso. Contacta al administrador | 403        |
-| `INTERNAL_ERROR`   | Falla inesperada de Supabase Auth, de las lecturas de perfil/rol o del sistema              | Error inesperado. Inténtalo de nuevo                 | 500        |
+| code               | Cuándo                                                                                      | message                                              |
+| ------------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `VALIDATION_ERROR` | Falla `signInSchema`                                                                        | Datos inválidos                                      |
+| `UNAUTHORIZED`     | Supabase rechaza las credenciales o la cuenta está bloqueada (`ban_duration`)               | Correo o contraseña incorrectos                      |
+| `FORBIDDEN`        | Credenciales válidas, pero `profiles.status ≠ 'active'` o sin rol activo (`admin`/`member`) | Tu cuenta no tiene acceso. Contacta al administrador |
+| `INTERNAL_ERROR`   | Falla inesperada de Supabase, de las lecturas de perfil/rol o del sistema                    | Error inesperado. Inténtalo de nuevo                 |
+
+Las Actions devuelven estos códigos dentro de `ActionResult`; no devuelven códigos HTTP. El mensaje genérico de `src/core/errors/action-error-messages.ts` se sobrescribe para `UNAUTHORIZED` y `FORBIDDEN` en este contexto.
 
 `VALIDATION_ERROR` incluye `fieldErrors` (ej. `{ "email": ["Ingresa un correo válido"] }`).
 `UNAUTHORIZED` usa un mensaje genérico a propósito: no revela si el correo existe ni si la cuenta
@@ -93,6 +95,7 @@ Orden: **Zod → Servicio**. Al ser una action pública no hay sesión previa qu
 `signInWithPassword` es lo que la crea.
 
 - **Zod en la Action:** email recortado con formato válido y contraseña no vacía.
+- **Mensajes:** `VALIDATION_ERROR` e `INTERNAL_ERROR` usan `ERROR_MESSAGES` de `src/core/errors/action-error-messages.ts`; `UNAUTHORIZED` y `FORBIDDEN` usan mensajes específicos de login.
 - **Servicio:**
   1. `auth.signInWithPassword`: error de Auth `invalid_credentials` o `user_banned` → `UNAUTHORIZED`; cualquier otra falla → `INTERNAL_ERROR`.
   2. Lee `profiles.status` del propio usuario. Si no es `active` → `FORBIDDEN`.
@@ -144,4 +147,4 @@ sequenceDiagram
   - `signIn.service.ts`: login, verificación de `status`, resolución de rol y `redirectTo`, con `signOut` local ante `FORBIDDEN` o falla.
   - `login.action.ts`: devuelve `ActionResult<SignInData>`, sin `redirect`.
   - `login-form.tsx`: muestra `result.error.message` y navega a `result.data.redirectTo` con `router.refresh()`.
-- **Fuera de alcance de este contrato:** la protección de `/admin` y `/portal` por rol, que está en `docs/Contractos/getCurrentUser.md`.
+- **Fuera de alcance de este contrato:** la protección de `/admin` y `/portal` por rol, que está en [`Contrato_getCurrentUser.md`](./Contrato_getCurrentUser.md).

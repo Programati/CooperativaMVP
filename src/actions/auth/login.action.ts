@@ -6,15 +6,20 @@ import {
   signInSchema,
   type SignInInput,
 } from "@/core/schemas/auth/auth.schema";
+import { ERROR_MESSAGES } from "@/core/errors/action-error-messages";
 import { signIn } from "@/core/services/auth/signIn.service";
-import type { ActionResult, FieldErrors } from "@/core/types/action-result";
+import type {
+  ActionResult,
+  ErrorCode,
+  FieldErrors,
+} from "@/core/types/action-result";
 import type { SignInData } from "@/core/types/auth/signIn.types";
 
-const ERROR_MESSAGES = {
+const SIGN_IN_ERROR_MESSAGES = {
+  ...ERROR_MESSAGES,
   UNAUTHORIZED: "Correo o contraseña incorrectos",
   FORBIDDEN: "Tu cuenta no tiene acceso. Contacta al administrador",
-  INTERNAL_ERROR: "Error inesperado. Inténtalo de nuevo",
-} as const;
+} satisfies Record<ErrorCode, string>;
 
 export async function signInAction(
   input: SignInInput,
@@ -26,7 +31,7 @@ export async function signInAction(
       ok: false,
       error: {
         code: "VALIDATION_ERROR",
-        message: "Datos inválidos",
+        message: ERROR_MESSAGES.VALIDATION_ERROR,
         fieldErrors: z.flattenError(parsed.error).fieldErrors as FieldErrors,
       },
     };
@@ -38,7 +43,10 @@ export async function signInAction(
     if (!result.ok) {
       return {
         ok: false,
-        error: { code: result.code, message: ERROR_MESSAGES[result.code] },
+        error: {
+          code: result.code,
+          message: SIGN_IN_ERROR_MESSAGES[result.code],
+        },
       };
     }
 

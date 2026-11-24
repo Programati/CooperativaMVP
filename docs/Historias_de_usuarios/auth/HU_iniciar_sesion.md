@@ -1,0 +1,60 @@
+# HU-AUTH-001 — Iniciar sesión
+
+> Estado: Parcial (la implementación existe; falta registrar la verificación de todos los criterios).
+
+## Historia
+
+Como **socio o administrador con una cuenta habilitada**, quiero **iniciar sesión con mi correo y contraseña**, para **acceder al área correspondiente a mi rol**.
+
+## Criterios de aceptación
+
+1. Dada una cuenta con `profiles.status = 'active'` y un rol `admin` activo, cuando sus credenciales son válidas, entonces se crea una sesión local y se la dirige a `/admin`.
+2. Dada una cuenta con `profiles.status = 'active'` y un rol `member` activo, cuando sus credenciales son válidas, entonces se crea una sesión local y se la dirige a `/portal`.
+3. Dada una cuenta con ambos roles activos, cuando inicia sesión, entonces se la dirige a `/admin`, porque `admin` tiene prioridad.
+4. Dada una persona que envía un correo inválido o deja vacío el correo o la contraseña, cuando intenta iniciar sesión, entonces recibe `VALIDATION_ERROR` y no se intenta autenticar con Supabase.
+5. Dadas credenciales incorrectas o una cuenta bloqueada, cuando se intenta iniciar sesión, entonces recibe `UNAUTHORIZED` con un mensaje genérico que no revela si el correo existe ni si la cuenta está bloqueada.
+6. Dadas credenciales válidas de una cuenta cuyo perfil no está activo o que no tiene un rol activo `admin` o `member`, cuando intenta iniciar sesión, entonces recibe `FORBIDDEN` y la sesión creada durante el intento se cierra localmente.
+7. Dada una cuenta creada en Supabase Auth, mientras su perfil permanezca en estado `pending` o no tenga un rol activo asignado, entonces no puede completar el inicio de sesión.
+8. Dada una falla inesperada de Supabase o al consultar el perfil o los roles, cuando se intenta iniciar sesión, entonces recibe `INTERNAL_ERROR`; si la autenticación ya había creado una sesión, esta se cierra localmente.
+
+## Fuera de alcance
+
+- Crear una cuenta o registrar usuarios públicamente.
+- Obtener el usuario actual y proteger/redirigir rutas según la sesión; ese caso se documentará por separado.
+- Recuperar o cambiar la contraseña.
+
+## Alcance actual y pendientes
+
+- **Permiso actual:** público para enviar credenciales; solo perfiles activos con un rol activo `admin` o `member` pueden iniciar sesión.
+- **Permiso previsto:** igual al actual; las cuentas las provisiona el administrador.
+- **Implementado:** `signInAction` valida el input, autentica con Supabase, comprueba el estado del perfil y los roles activos, devuelve `redirectTo` y cierra la sesión local si falla una comprobación posterior a la autenticación.
+- **Pendiente:** registrar pruebas para cada criterio, incluyendo cuenta pendiente/inactiva, sin rol y con ambos roles.
+
+## Decisiones pendientes
+
+- Ninguna para esta operación. La prioridad de `admin` sobre `member` ya está definida en el código.
+
+## Referencias
+
+- Contrato: [`Contrato_signIn.md`](../../Contractos/auth/Contrato_signIn.md).
+- Action: [`login.action.ts`](../../../src/actions/auth/login.action.ts).
+- Schema y tipo de input: [`auth.schema.ts`](../../../src/core/schemas/auth/auth.schema.ts) (`signInSchema`, `SignInInput`).
+- Servicio: [`signIn.service.ts`](../../../src/core/services/auth/signIn.service.ts).
+- Tipos de salida y errores: [`signIn.types.ts`](../../../src/core/types/auth/signIn.types.ts) (`RoleCode`, `SignInData`, `ROLE_HOME`) y [`action-result.ts`](../../../src/core/types/action-result.ts) (`ActionResult`, `ErrorCode`, `FieldErrors`).
+- Front: [`login-form.tsx`](../../../src/features/auth/components/login-form.tsx).
+- Esquema y estado del perfil: [`01_schema.sql`](../../../supabase/migrations/20261123180319_01_schema.sql) (`profile_status`: `pending`, `active`, `inactive`; `user_roles`; `roles`).
+- Funciones, triggers y políticas RLS: [`02_functions_triggers.sql`](../../../supabase/migrations/20261123180320_02_functions_triggers.sql) y [`03_rls.sql`](../../../supabase/migrations/20261123180321_03_rls.sql).
+- Roles disponibles: [`04_seed.sql`](../../../supabase/migrations/20261123180322_04_seed.sql) (`admin`, `member`).
+
+### Consideraciones de base de datos
+
+- `on_auth_user_created` ejecuta `handle_new_user()` al crear una fila en `auth.users`; crea el perfil con el estado predeterminado `pending`. Este trigger pertenece al alta de la cuenta, no se ejecuta al iniciar sesión.
+- Las políticas RLS de lectura propia de `user_roles` y `roles` requieren que `is_active_user()` sea verdadero. Por eso el servicio comprueba primero que el perfil esté activo.
+- `has_permission()` no determina el destino del login. El destino se resuelve por `roles.code` e `is_active`; `admin` tiene prioridad sobre `member`.
+- El login no modifica las tablas públicas ni ejecuta sus triggers de actualización. La sesión se administra con Supabase Auth y cookies de `@supabase/ssr`.
+
+## Verificación
+
+| Criterio | Cómo se verificó | Resultado | Fecha |
+| -------- | ---------------- | --------- | ----- |
+| 1–8      | Pendiente de registrar pruebas por escenario | Pendiente | — |

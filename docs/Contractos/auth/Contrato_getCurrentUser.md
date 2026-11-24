@@ -1,12 +1,12 @@
-# getCurrentUser — Obtener usuario actual
+# Servicio getCurrentUser — Obtener usuario actual
 
 | Campo           | Valor                                                                   |
 | --------------- | ----------------------------------------------------------------------- |
-| Action          | No aplica (servicio de lectura, se invoca desde Server Components)      |
+| Tipo            | Servicio de lectura; no es una Server Action                            |
 | Schema          | No aplica (no recibe input)                                             |
 | Servicio        | `src/core/services/auth/getCurrentUser.service.ts` (`getCurrentUser`)   |
 | Permiso         | Cualquier usuario con sesión; solo devuelve datos de cuentas con acceso |
-| Equivalente API | `GET /api/auth/me → 200 / 401 / 403 / 500`                              |
+| Transporte      | Se invoca desde Server Components; no existe un Route Handler           |
 
 ## Uso desde el front
 
@@ -78,7 +78,7 @@ El servicio devuelve `{ ok: false, code }` (sin `message`; no es una Action).
 ## Efectos secundarios
 
 - Solo lectura. No modifica datos.
-- No cierra sesión (los Server Components no pueden escribir cookies). Una sesión sin acceso queda abierta hasta que el usuario cierre sesión (contrato `logout`, paso 2).
+- No cierra sesión (los Server Components no pueden escribir cookies). Una sesión sin acceso queda abierta hasta que el usuario cierre sesión (contrato [`Contrato_signOut.md`](./Contrato_signOut.md)).
 - No usa `createAdminClient()`.
 
 ## Flujo

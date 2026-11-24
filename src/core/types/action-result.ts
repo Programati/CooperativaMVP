@@ -1,4 +1,4 @@
-// Códigos de error permitidos. Deben coincidir con docs/Contractos/errors.md
+// Códigos de error permitidos. Deben coincidir con docs/Contractos/Contrato_errors.md.
 export const ERROR_CODES = [
   "VALIDATION_ERROR",
   "UNAUTHORIZED",
