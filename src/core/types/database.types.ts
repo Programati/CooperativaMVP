@@ -39,6 +39,39 @@ export type Database = {
   };
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          created_at: string;
+          id: number;
+          new_data: Json | null;
+          old_data: Json | null;
+          record_id: string | null;
+          table_name: string;
+        };
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          created_at?: string;
+          id?: never;
+          new_data?: Json | null;
+          old_data?: Json | null;
+          record_id?: string | null;
+          table_name: string;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          created_at?: string;
+          id?: never;
+          new_data?: Json | null;
+          old_data?: Json | null;
+          record_id?: string | null;
+          table_name?: string;
+        };
+        Relationships: [];
+      };
       invoices: {
         Row: {
           created_at: string;
@@ -141,6 +174,7 @@ export type Database = {
           created_at: string;
           id: string;
           last_name: string;
+          must_change_password: boolean;
           name: string;
           phone: string | null;
           status: Database["public"]["Enums"]["profile_status"];
@@ -150,6 +184,7 @@ export type Database = {
           created_at?: string;
           id: string;
           last_name: string;
+          must_change_password?: boolean;
           name: string;
           phone?: string | null;
           status?: Database["public"]["Enums"]["profile_status"];
@@ -159,6 +194,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           last_name?: string;
+          must_change_password?: boolean;
           name?: string;
           phone?: string | null;
           status?: Database["public"]["Enums"]["profile_status"];
@@ -267,6 +303,19 @@ export type Database = {
       current_member_id: { Args: never; Returns: string };
       has_permission: { Args: { p_code: string }; Returns: boolean };
       is_active_user: { Args: never; Returns: boolean };
+      my_permissions: { Args: never; Returns: string[] };
+      register_member: {
+        Args: {
+          p_document_number: string;
+          p_member_number: string;
+          p_user_id: string;
+        };
+        Returns: string;
+      };
+      set_role_permissions: {
+        Args: { p_codes: string[]; p_role_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       profile_status: "pending" | "active" | "inactive";
