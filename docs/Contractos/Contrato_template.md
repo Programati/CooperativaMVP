@@ -64,7 +64,26 @@ if (!result.ok) {
 
 ## Flujo
 
+Para Actions que reciben input, muestra Zod como una capa explícita entre Action y Servicio:
+`safeParse(input)` y su resultado (`data` o `fieldErrors`). En Actions autenticadas, representa
+primero la sesión y el permiso; en Actions públicas, Zod va antes del Servicio. Los errores del
+Servicio vuelven a la Action y la Action devuelve `ActionResult` al Front; no dibujes al Servicio
+respondiendo al Front directamente. Si la operación no recibe input, omite la lifeline de Zod.
+
 ```mermaid
 sequenceDiagram
-  Front->>Action: <actionName>(input)
+  participant Front
+  participant Action
+  participant Zod as Schema Zod
+  participant Service
+  Front->>Action: <actionName>Action(input)
+  Action->>Zod: <schema>.safeParse(input)
+  Zod-->>Action: parsedInput | fieldErrors
+  alt input inválido
+    Action-->>Front: ActionResult<VALIDATION_ERROR>
+  else input válido
+    Action->>Service: <actionName>(parsedInput)
+    Service-->>Action: data | error
+    Action-->>Front: ActionResult<T>
+  end
 ```

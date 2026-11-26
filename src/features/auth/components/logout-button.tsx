@@ -35,7 +35,7 @@ export function LogoutButton() {
       disabled={isPending}
     >
       <LogOut className="size-4" />
-      {isPending ? "Cerrando..." : "Cerrar sesión"}
+      {isPending ? "Saliendo..." : "Salir"}
     </Button>
   );
 }

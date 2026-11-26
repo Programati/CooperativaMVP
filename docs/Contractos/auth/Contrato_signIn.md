@@ -29,7 +29,7 @@ if (!result.ok) {
 }
 
 // result.data: SignInData
-router.push(result.data.redirectTo); // "/admin" o "/portal", ya validado en el servidor
+router.push(result.data.redirectTo); // "/cambiar-contrasena", "/admin" o "/portal"
 router.refresh();
 ```
 
@@ -46,22 +46,23 @@ router.refresh();
 
 ## Destino según rol
 
-El servicio lee el rol del usuario (`user_roles` → `roles.code`, solo roles con `is_active`) y
-resuelve el destino. Si tiene ambos roles, `admin` tiene prioridad.
+El servicio primero comprueba perfil y rol activo. Si la cuenta tiene `app_metadata.must_change_password = true`, devuelve el destino obligatorio de cambio; solo después de completar ese paso se navega al área según rol. Si tiene ambos roles, `admin` tiene prioridad.
 
 | Rol (`roles.code`) | `redirectTo` |
 | ------------------ | ------------ |
 | `admin`            | `/admin`     |
 | `member`           | `/portal`    |
 
+Si la marca de cambio obligatorio es `true`, `redirectTo` es `/cambiar-contrasena`, independientemente del rol. La cuenta debe tener perfil activo y al menos un rol activo para iniciar sesión.
+
 El acceso se define por **rol**, no por permisos (`member` no tiene permisos en el catálogo).
 
 ## Éxito
 
-`ActionResult<SignInData>`, con `SignInData = { redirectTo: "/admin" | "/portal" }`
+`ActionResult<SignInData>`, con `SignInData = { redirectTo: "/cambiar-contrasena" | "/admin" | "/portal" }`
 
 ```json
-{ "ok": true, "data": { "redirectTo": "/admin" }, "message": "Sesión iniciada" }
+{ "ok": true, "data": { "redirectTo": "/cambiar-contrasena" }, "message": "Sesión iniciada" }
 ```
 
 ## Errores
@@ -100,7 +101,8 @@ Orden: **Zod → Servicio**. Al ser una action pública no hay sesión previa qu
   1. `auth.signInWithPassword`: error de Auth `invalid_credentials` o `user_banned` → `UNAUTHORIZED`; cualquier otra falla → `INTERNAL_ERROR`.
   2. Lee `profiles.status` del propio usuario. Si no es `active` → `FORBIDDEN`.
   3. Lee los roles activos del usuario y resuelve `redirectTo`. Sin rol `admin` ni `member` → `FORBIDDEN`.
-  4. Si falla el paso 2 o 3 (`FORBIDDEN` o `INTERNAL_ERROR`), ejecuta `auth.signOut({ scope: "local" })` para no dejar sesión abierta sin cerrar las demás sesiones del usuario.
+  4. Lee `app_metadata.must_change_password` de la respuesta verificada de Supabase Auth. Si es `true`, devuelve `/cambiar-contrasena`; si no, resuelve el destino por rol.
+  5. Si falla el paso 2, 3 o 4 (`FORBIDDEN` o `INTERNAL_ERROR`), ejecuta `auth.signOut({ scope: "local" })` para no dejar sesión abierta sin cerrar las demás sesiones del usuario.
 - **Base de datos (RLS):** lecturas con el cliente autenticado. `profiles_select_own` permite leer el
   propio perfil con cualquier estado; `user_roles_select_own` y `roles_select_assigned` exigen
   cuenta activa, por eso el `status` se verifica antes de leer los roles.
@@ -122,22 +124,34 @@ Orden: **Zod → Servicio**. Al ser una action pública no hay sesión previa qu
 sequenceDiagram
   participant Front
   participant Action
-  participant Zod
+  participant Zod as Schema Zod
   participant Service
-  participant Supabase
+  participant Supabase as Supabase Auth + DB
   Front->>Action: signInAction(input)
   Action->>Zod: signInSchema.safeParse(input)
-  Zod-->>Front: VALIDATION_ERROR + fieldErrors (si falla)
-  Action->>Service: signIn(data)
-  Service->>Supabase: auth.signInWithPassword()
-  Supabase-->>Service: sesión | error
-  Service-->>Front: UNAUTHORIZED / INTERNAL_ERROR (si falla)
-  Service->>Supabase: leer profiles.status
-  Service->>Supabase: leer user_roles → roles.code (roles activos)
-  Service-->>Service: signOut() si status ≠ active o sin rol
-  Service-->>Action: redirectTo | FORBIDDEN | INTERNAL_ERROR
-  Action-->>Front: ActionResult<SignInData>
-  Front->>Front: router.push(redirectTo) + router.refresh()
+  Zod-->>Action: data | fieldErrors
+  alt input inválido
+    Action-->>Front: ActionResult<VALIDATION_ERROR>
+  else input válido
+    Action->>Service: signIn(data)
+    Service->>Supabase: auth.signInWithPassword()
+    Supabase-->>Service: usuario autenticado + sesión | error
+    alt Auth rechaza o falla
+      Service-->>Action: UNAUTHORIZED / INTERNAL_ERROR
+    else credenciales válidas
+      Service->>Supabase: leer profiles.status
+      Service->>Supabase: leer user_roles → roles.code (roles activos)
+      alt perfil o roles no habilitan acceso
+        Service->>Supabase: signOut({ scope: "local" })
+        Service-->>Action: FORBIDDEN / INTERNAL_ERROR
+      else perfil y rol válidos
+        Service->>Supabase: leer app_metadata.must_change_password verificado
+        Service-->>Action: redirectTo (/cambiar-contrasena o área por rol)
+      end
+    end
+    Action-->>Front: ActionResult<SignInData>
+    Front->>Front: router.push(redirectTo) + router.refresh()
+  end
 ```
 
 ## Estado de implementación
@@ -147,4 +161,5 @@ sequenceDiagram
   - `signIn.service.ts`: login, verificación de `status`, resolución de rol y `redirectTo`, con `signOut` local ante `FORBIDDEN` o falla.
   - `login.action.ts`: devuelve `ActionResult<SignInData>`, sin `redirect`.
   - `login-form.tsx`: muestra `result.error.message` y navega a `result.data.redirectTo` con `router.refresh()`.
-- **Fuera de alcance de este contrato:** la protección de `/admin` y `/portal` por rol, que está en [`Contrato_getCurrentUser.md`](./Contrato_getCurrentUser.md).
+- **Pendiente:** ampliar `SignInData` para `/cambiar-contrasena`, leer la marca verificada `app_metadata.must_change_password` y cubrir el caso en la Action y las pruebas.
+- La protección de `/admin` y `/portal`, incluida la redirección obligatoria si `must_change_password` es `true`, se documenta en [`Contrato_getCurrentUser.md`](./Contrato_getCurrentUser.md).
