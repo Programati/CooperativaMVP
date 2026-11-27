@@ -6,4 +6,5 @@ export type CurrentUser = {
   name: string;
   lastName: string;
   role: RoleCode;
+  mustChangePassword: boolean;
 };

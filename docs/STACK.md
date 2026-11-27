@@ -18,12 +18,12 @@ Respetar cada ítem. Mantener el alcance simple del MVP: no agregar librerías n
 
 ## 3. Supabase
 
-- [ ] Base de datos: PostgreSQL (esquema single-tenant definido en `01_schema.sql` – `04_seed.sql`)
-- [ ] Seguridad: RLS habilitado en las 7 tablas (`profiles`, `roles`, `permissions`, `role_permissions`, `user_roles`, `members`, `invoices`), combinado con `REVOKE ALL` y `GRANT` mínimos explícitos (`03_rls.sql`)
+- [ ] Base de datos: PostgreSQL (esquema single-tenant definido en `supabase/migrations/`, de extensiones y tipos al seed)
+- [ ] Seguridad: RLS habilitado en 8 tablas (`profiles`, `roles`, `permissions`, `role_permissions`, `user_roles`, `audit_logs`, `members`, `invoices`), combinado con `REVOKE ALL` y `GRANT` mínimos explícitos (`20261126031439_rls_policies.sql`)
 - [ ] Autorización:
-  - Por permisos (`modulo.accion`) mediante `public.has_permission(p_code)` para operaciones administrativas (`users.manage`, `roles.manage`, `members.manage`, `invoices.manage`)
+  - Por permisos (`modulo.accion`) mediante `public.has_permission(p_code)` para operaciones administrativas (`users.manage`, `roles.manage`, `members.manage`, `invoices.manage`, `audit.read`)
   - Por propiedad mediante `public.current_member_id()` para que cada socio acceda únicamente a sus propias facturas
-  - Todas las funciones auxiliares en `public` con `SECURITY DEFINER`, `STABLE`, `SET search_path = public` y ejecución restringida a `authenticated`
+  - Funciones auxiliares estables con `SECURITY DEFINER` y `search_path` fijo; RPC y funciones de trigger con privilegios específicos definidos en migraciones
 - [ ] Auth: Supabase Auth con `@supabase/ssr` (cookies y Middleware de protección de rutas). Registro público desactivado
 - [ ] Clave `service_role` (`SUPABASE_SERVICE_ROLE_KEY`):
   - Solo servidor, nunca `NEXT_PUBLIC_`

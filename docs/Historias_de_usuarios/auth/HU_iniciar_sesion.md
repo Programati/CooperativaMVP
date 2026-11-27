@@ -44,9 +44,9 @@ Como **socio o administrador con una cuenta habilitada**, quiero **iniciar sesi�
 - Servicio: [`signIn.service.ts`](../../../src/core/services/auth/signIn.service.ts).
 - Tipos de salida y errores: [`signIn.types.ts`](../../../src/core/types/auth/signIn.types.ts) (`RoleCode`, `SignInData`, `ROLE_HOME`) y [`action-result.ts`](../../../src/core/types/action-result.ts) (`ActionResult`, `ErrorCode`, `FieldErrors`).
 - Front: [`login-form.tsx`](../../../src/features/auth/components/login-form.tsx).
-- Esquema y estado del perfil: [`01_schema.sql`](../../../supabase/migrations/20261123180319_01_schema.sql) (`profile_status`: `pending`, `active`, `inactive`; `user_roles`; `roles`).
-- Funciones, triggers y políticas RLS: [`02_functions_triggers.sql`](../../../supabase/migrations/20261123180320_02_functions_triggers.sql) y [`03_rls.sql`](../../../supabase/migrations/20261123180321_03_rls.sql).
-- Roles disponibles: [`04_seed.sql`](../../../supabase/migrations/20261123180322_04_seed.sql) (`admin`, `member`).
+- Esquema y estado del perfil: [`extensions_and_types`](../../../supabase/migrations/20261126031428_extensions_and_types.sql) y [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql) (`profile_status`: `pending`, `active`, `inactive`; `user_roles`; `roles`).
+- Funciones, triggers y políticas RLS: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql), [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql) y [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
+- Roles disponibles: [`seed`](../../../supabase/migrations/20261126031441_seed.sql) (`admin`, `member`).
 
 ### Consideraciones de base de datos
 

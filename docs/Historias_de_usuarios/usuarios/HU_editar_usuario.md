@@ -40,10 +40,10 @@ Como **administrador**, quiero **editar los datos, el email, los roles y los dat
 ## Referencias
 
 - Contrato: [`Contrato_updateUser.md`](../../Contractos/users/Contrato_updateUser.md).
-- Modelo de datos y restricciones: [`01_schema.sql`](../../../supabase/migrations/20261123180319_01_schema.sql).
-- Triggers y protección del estado del perfil: [`02_functions_triggers.sql`](../../../supabase/migrations/20261123180320_02_functions_triggers.sql).
-- Políticas de actualización: [`03_rls.sql`](../../../supabase/migrations/20261123180321_03_rls.sql).
-- Permisos asignados a `admin`: [`04_seed.sql`](../../../supabase/migrations/20261123180322_04_seed.sql).
+- Modelo de datos y restricciones: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Triggers y protección del estado del perfil: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql) y [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
+- Políticas de actualización: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
+- Permisos asignados a `admin`: [`seed`](../../../supabase/migrations/20261126031441_seed.sql).
 
 ## Verificación
 

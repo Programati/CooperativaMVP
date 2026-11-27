@@ -24,7 +24,6 @@ const SIGN_IN_ERROR_MESSAGES = {
 export async function signInAction(
   input: SignInInput,
 ): Promise<ActionResult<SignInData>> {
-  // Se revalida en el servidor aunque el cliente ya validó.
   const parsed = signInSchema.safeParse(input);
   if (!parsed.success) {
     return {

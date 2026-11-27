@@ -1,119 +1,110 @@
-# Supabase CLI: instalación, migraciones, tipos y primer administrador
+# Supabase CLI y base de datos
 
-Guía operativa para conectar **CooperativaMVP** con Supabase, aplicar las migraciones (`01` a `03`), cargar el seed (`04`), regenerar tipos TypeScript y crear el primer usuario `admin`.
+Guía de trabajo para las migraciones actuales de CooperativaMVP. La definición de la base de datos vive en `supabase/migrations/`; los nombres y el orden de esos archivos son la referencia vigente.
 
-## 1. Alcance
+> Trabaja primero en una base local o de desarrollo. Revisa siempre el destino antes de ejecutar cambios remotos.
 
-- [ ] Instalar la CLI de Supabase como dependencia de desarrollo del proyecto
-- [ ] Iniciar la carpeta `supabase/` y vincular el proyecto remoto
-- [ ] Aplicar migraciones y datos iniciales (`seed.sql`)
-- [ ] Crear el primer usuario administrador y verificar sus permisos
-- [ ] Regenerar `src/core/types/database.types.ts`
+## CLI
 
-> Usar siempre un proyecto Supabase de desarrollo/pruebas antes de tocar producción. La CLI etiqueta como `production` la rama principal de cualquier proyecto remoto; esa etiqueta no indica que sea el entorno productivo real.
-
-## 2. Instalar la CLI
-
-Se instala como dependencia local del proyecto para que todo el equipo use exactamente la misma versión:
-
-```bash
-pnpm add -D --save-exact supabase
-```
-
-Ejecutar siempre mediante `pnpm exec supabase <comando>`.
-
-### Scripts de build en `pnpm`
-
-Si `pnpm` bloquea el script post-instalación que descarga el binario de la CLI, habilitarlo en `pnpm-workspace.yaml`:
-
-```yaml
-allowBuilds:
-  supabase: true
-```
-
-Luego ejecutar `pnpm install` y verificar:
+La CLI `3.4.0` está fijada como dependencia de desarrollo en `package.json` para que el equipo use la misma versión:
 
 ```bash
 pnpm exec supabase --version
 ```
 
-## 3. Iniciar sesión y vincular el proyecto
-
-1. Autenticarse en la CLI (guarda el token localmente, no se versiona):
+Inicia sesión y vincula el proyecto remoto una vez:
 
 ```bash
 pnpm exec supabase login
-```
-
-2. Inicializar la carpeta `supabase/` en la raíz del proyecto:
-
-```bash
-pnpm exec supabase init
-```
-
-3. Listar proyectos para obtener el `Reference ID`:
-
-```bash
 pnpm exec supabase projects list
-```
-
-4. Vincular el proyecto local con el remoto:
-
-```bash
 pnpm exec supabase link --project-ref <PROJECT_REF>
 ```
 
-_(Solicitará la contraseña de la base de datos definida al crear el proyecto en Supabase)._
+El token local y `supabase/.temp/` no se versionan. No guardes contraseñas ni claves en el repositorio.
 
-### Qué se versiona en Git
+## Migraciones vigentes
 
-| Archivo / carpeta      | ¿Se versiona? |
-| ---------------------- | ------------- |
-| `supabase/config.toml` | Sí            |
-| `supabase/migrations/` | Sí            |
-| `supabase/seed.sql`    | Sí            |
-| `supabase/.temp/`      | No            |
-| `supabase/.env*`       | No            |
+`supabase db push` aplica, en orden, las migraciones pendientes registradas en `supabase/migrations/`. La base inicial está dividida así:
 
-Verificar que `supabase/.temp/` esté incluido en `.gitignore`.
+| Archivo | Contenido |
+| --- | --- |
+| `20261126031428_extensions_and_types.sql` | `pgcrypto` y el enum `public.profile_status` |
+| `20261126031431_tables_and_constraints.sql` | Tablas, claves, restricciones e índices |
+| `20261126031434_functions_and_procedures.sql` | Funciones auxiliares, protección, auditoría, RPC y privilegios `EXECUTE` |
+| `20261126031436_triggers.sql` | Automatización, protección, sincronización con Auth y auditoría |
+| `20261126031439_rls_policies.sql` | RLS, `GRANT`/`REVOKE`, políticas de tablas y Storage |
+| `20261126031441_seed.sql` | Catálogo de permisos y roles de sistema; otorga todos los permisos del catálogo a `admin` |
 
-## 4. Estructura de migraciones y seed
+El seed es la sexta **migración**, no un `supabase/seed.sql` separado. Por eso también se aplica con `db push` y al reconstruir la base local. Los nuevos cambios de esquema, funciones, triggers, permisos o datos del catálogo deben agregarse como una nueva migración; no edites una migración que ya se aplicó en un entorno compartido.
 
-Para llevar los scripts SQL diseñados al flujo estándar de Supabase CLI:
-
-1. Crear las migraciones con timestamp correlativo:
-
-```bash
-pnpm exec supabase migration new init_schema
-pnpm exec supabase migration new functions_triggers
-pnpm exec supabase migration new rls_policies
-```
-
-2. Copiar el contenido de `01_schema.sql`, `02_functions_triggers.sql` y `03_rls.sql` dentro de cada archivo generado respectivamente en `supabase/migrations/`.
-3. Copiar el contenido de `04_seed.sql` dentro de `supabase/seed.sql`.
-
-### Aplicar migraciones al proyecto remoto
-
-Revisar primero qué se va a ejecutar y luego aplicar:
+Para ver el estado local/remoto, previsualizar y luego aplicar al proyecto vinculado:
 
 ```bash
-pnpm exec supabase db push --remote --dry-run
-pnpm exec supabase db push --remote
+pnpm exec supabase migration list
+pnpm exec supabase db push --remote --dry-run --skip-vault
+pnpm exec supabase db push --remote --skip-vault
 ```
 
-> **Nota sobre `seed.sql`:** `db push --remote` ejecuta únicamente los archivos dentro de `supabase/migrations/`. Para cargar los roles y permisos iniciales en el proyecto remoto por primera vez, copiar y ejecutar el contenido de `supabase/seed.sql` en el **SQL Editor** del panel de Supabase (es idempotente, se puede ejecutar varias veces sin duplicar datos).
+`--remote` es importante: sin él, la CLI apunta a la base local. Revisa el resumen del *dry run* antes de aplicar.
+`--skip-vault` evita sincronizar secretos de Vault; este flujo solo pretende aplicar migraciones SQL.
 
-_(Regla: nunca editar una migración ya aplicada en remoto; para cambios futuros, crear una nueva con `pnpm exec supabase migration new <nombre>`)._
+## Desarrollo local
 
-## 5. Primer administrador
+Con Docker disponible:
 
-Las migraciones y el seed crean roles y permisos, **no usuarios**. El primer administrador se crea una única vez por entorno.
+```bash
+pnpm exec supabase start
+pnpm exec supabase db reset
+pnpm exec supabase status
+```
 
-### 5.1 Crear el usuario en Auth (con metadatos obligatorios)
+`db reset` reconstruye la base local desde cero y corre las seis migraciones, incluido el catálogo inicial. No borra ni reinicia la base remota. `supabase/config.toml` desactiva el seed de archivos adicional para evitar duplicar la migración `seed`.
 
-> **Importante:** El trigger `public.handle_new_user()` (`02_functions_triggers.sql`) exige que `name` y `last_name` vengan dentro de `raw_user_meta_data` y cumplan los `CHECK` de `profiles` (entre 2 y 50 caracteres). Si intentas crear el usuario desde el botón **Add user** del panel web de Supabase sin metadatos, la operación fallará.
+La configuración local expone solo el esquema `public` y desactiva el registro público; las cuentas se crean mediante la API Admin en el servidor.
 
-Créalo mediante el SDK de Supabase (desde tu app o un script puntual con `SUPABASE_SERVICE_ROLE_KEY`):
+Para crear una migración futura:
+
+```bash
+pnpm exec supabase migration new <nombre>
+```
+
+Escribe SQL incremental que preserve los datos existentes. `IF NOT EXISTS` no reemplaza una migración versionada ni sincroniza automáticamente un esquema existente.
+
+## Funciones, triggers y permisos actuales
+
+### Funciones y RPC
+
+- `is_active_user()`, `has_permission(text)`, `current_member_id()` y `my_permissions()` son auxiliares estables para RLS y autorización. Exigen perfil activo y que no haya cambio de contraseña pendiente donde corresponde.
+- `register_member(uuid, text, text)` crea el vínculo de socio y asigna el rol fijo `member` en una operación atómica. Para usuarios de la app exige `members.manage`; el usuario de Auth y su perfil deben existir antes.
+- `set_role_permissions(uuid, text[])` reemplaza atómicamente los permisos de un rol; exige `roles.manage` y los triggers impiden modificar los permisos de roles de sistema.
+- Las funciones trigger no son RPC de la app. Su ejecución directa está revocada a `PUBLIC`, `anon` y `authenticated`; las funciones auxiliares/RPC se conceden a `authenticated`. Las operaciones administrativas de Auth se hacen desde el servidor con `service_role`, nunca desde el cliente.
+
+### Triggers
+
+- `set_updated_at`: actualiza `updated_at` en `profiles`, `roles`, `members` e `invoices`.
+- `protect_profile_status`: restringe cambios de estado a `users.manage`, impide cambiar el propio estado y protege al último administrador activo.
+- `protect_system_roles`: impide eliminar, desactivar o cambiar el código/indicador de los roles de sistema.
+- `protect_role_permissions`: protege los permisos de roles de sistema frente a cambios desde una sesión autenticada.
+- `protect_user_roles`: protege la asignación del rol `admin` y roles que incluyan `roles.manage`; impide quitar el rol al último administrador activo.
+- `on_auth_user_created`: crea `profiles` al crear un usuario en `auth.users`. Requiere `user_metadata.name` y `user_metadata.last_name` de 2 a 50 caracteres; `phone` es opcional. El estado inicial y `must_change_password` provienen de `app_metadata`, con valores predeterminados `pending` y `false`.
+- `on_auth_user_password_changed`: limpia `profiles.must_change_password` solo cuando cambia realmente `encrypted_password`.
+- `audit_changes`: registra inserciones, cambios y eliminaciones en `profiles`, `roles`, `role_permissions`, `user_roles`, `members` e `invoices`. La app solo tiene lectura de `audit_logs`; la escritura la hace la función de auditoría.
+
+### Permisos y acceso
+
+El seed crea cinco códigos de permiso:
+
+- `users.manage`
+- `roles.manage`
+- `members.manage`
+- `invoices.manage`
+- `audit.read`
+
+El rol de sistema `admin` recibe el catálogo completo. El rol `member` no recibe permisos administrativos explícitos: sus lecturas se limitan con políticas basadas en `current_member_id()`. Las políticas RLS aplican a ocho tablas públicas, y el bucket privado `invoices` tiene políticas propias en `storage.objects`. Los permisos de SQL (`GRANT`/`REVOKE`), RLS y las protecciones de triggers son capas distintas; no asumas que una sustituye a otra.
+
+## Primer administrador
+
+Las migraciones crean roles y permisos, pero no usuarios. Crea el usuario desde el servidor usando Supabase Auth Admin (`service_role`) e incluyendo metadatos personales para que `handle_new_user()` pueda crear el perfil:
 
 ```ts
 await supabaseAdmin.auth.admin.createUser({
@@ -127,11 +118,7 @@ await supabaseAdmin.auth.admin.createUser({
 });
 ```
 
-El trigger creará automáticamente su fila en `public.profiles` con `status = 'pending'`.
-
-### 5.2 Activar perfil y asignar rol `admin`
-
-Ejecutar en el **SQL Editor** de Supabase (reemplazando el email):
+El perfil se crea como `pending`. Desde SQL Editor, activa el perfil y asígnale el rol inicial (sustituye el email):
 
 ```sql
 update public.profiles
@@ -147,7 +134,7 @@ where u.email = 'admin@cooperativa.test'
 on conflict do nothing;
 ```
 
-### 5.3 Verificar permisos asignados
+Verifica el estado, el rol y el catálogo efectivo:
 
 ```sql
 select u.email, p.status, r.code as rol, rp.permission_code
@@ -160,86 +147,27 @@ where u.email = 'admin@cooperativa.test'
 order by rp.permission_code;
 ```
 
-Resultado esperado: `status = 'active'`, `rol = 'admin'` y los 4 permisos del catálogo:
+El administrador activo debe tener los cinco permisos listados arriba.
 
-- `invoices.manage`
-- `members.manage`
-- `roles.manage`
-- `users.manage`
+## Tipos TypeScript
 
-## 6. Regenerar tipos TypeScript
-
-Cada vez que se aplique una migración que modifique el esquema:
+Después de aplicar cambios de esquema, regenera los tipos desde la base local:
 
 ```bash
-pnpm exec supabase gen types typescript --project-id <PROJECT_REF> > /tmp/db.types.ts && mv /tmp/db.types.ts src/core/types/database.types.ts
+pnpm exec supabase gen types typescript --schema public > /tmp/db.types.ts \
+  && mv /tmp/db.types.ts src/core/types/database.types.ts
 ```
 
-> **No redirigir directamente** sobre `src/core/types/database.types.ts` (`> src/...`), ya que el shell vacía el archivo antes de ejecutar el comando y, si falla, queda en blanco. Si ocurre por error, restaurar con `git checkout -- src/core/types/database.types.ts`.
+Sin `--remote`, la CLI usa la base local. Para generarlos desde el proyecto remoto vinculado, agrega `--remote`. Generar primero en un temporal evita truncar el archivo de tipos si falla la CLI.
 
-Agregar `src/core/types/database.types.ts` a `.prettierignore`.
+## Comandos de referencia
 
-## 7. Configuración de seguridad en el panel de Supabase
-
-Verificar estos dos ajustes en cada entorno nuevo (local/pruebas/producción):
-
-| Dónde (Panel de Supabase)                                             | Valor requerido | Motivo                                                                                                       |
-| --------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Settings → API → Exposed schemas**                                  | Solo `public`   | Mantener el esquema mínimo expuesto en la Data API                                                           |
-| **Authentication → Sign In / Providers → Allow new users to sign up** | **Desactivado** | Solo los administradores dan de alta socios mediante `service_role`; evita registros públicos no autorizados |
-
-## 8. Probar RLS y funciones desde el SQL Editor
-
-Para verificar las políticas de seguridad sin alterar datos reales, ejecutar un bloque `do $$ ... $$` que finaliza con `raise exception` (PostgreSQL revierte toda la transacción automáticamente):
-
-```sql
-do $$
-declare
-  v_admin uuid := (select id from auth.users where email = 'admin@cooperativa.test');
-  v_n int;
-  r text := '';
-begin
-  -- 1. Simular sesión de administrador autenticado
-  perform set_config('role', 'authenticated', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
-
-  select count(*) into v_n from public.profiles;
-  r := r || format(E'\n1. Admin lee profiles: %s filas visibles', v_n);
-
-  -- 2. Simular usuario anónimo (sin sesión)
-  perform set_config('role', 'anon', true);
-  perform set_config('request.jwt.claims', '', true);
-  begin
-    select count(*) into v_n from public.profiles;
-    r := r || E'\n2. Anon lee profiles: PERMITIDO (ERROR)';
-  exception when others then
-    r := r || format(E'\n2. Anon lee profiles: rechazado %s (esperado 42501)', sqlstate);
-  end;
-
-  -- Limpiar contexto antes de salir
-  perform set_config('request.jwt.claims', '', true);
-  raise exception E'RESULTADOS:%', r;
-end $$;
-```
-
-- `reset role` no limpia `request.jwt.claims`: limpiar siempre con `perform set_config('request.jwt.claims', '', true);` si se vuelve al rol `postgres` dentro del mismo bloque.
-
-## 9. Referencia rápida de comandos
-
-| Comando                                         | Uso                                                   |
-| ----------------------------------------------- | ----------------------------------------------------- |
-| `pnpm exec supabase migration new <nombre>`     | Crear nueva migración vacía en `supabase/migrations/` |
-| `pnpm exec supabase db push --remote --dry-run` | Previsualizar migraciones pendientes                  |
-| `pnpm exec supabase db push --remote`           | Aplicar migraciones pendientes en remoto              |
-| `pnpm exec supabase migration list`             | Comparar estado de migraciones locales vs. remotas    |
-| `pnpm exec supabase db pull`                    | Importar cambios hechos manualmente en remoto         |
-
-## 10. Checklist de cierre de entorno
-
-- [ ] `pnpm exec supabase --version` responde correctamente
-- [ ] Proyecto vinculado con `supabase link`
-- [ ] Migraciones (`01`, `02`, `03`) aplicadas con `db push --remote`
-- [ ] `seed.sql` (`04`) ejecutado en el SQL Editor
-- [ ] Primer usuario `admin` creado con metadatos (`name`, `last_name`), `status = 'active'` y rol `admin` asignado
-- [ ] `src/core/types/database.types.ts` generado y validado con `pnpm check`
-- [ ] Registro público desactivado en **Authentication → Providers**
+| Comando | Uso |
+| --- | --- |
+| `pnpm exec supabase migration new <nombre>` | Crear una migración nueva |
+| `pnpm exec supabase migration list` | Comparar migraciones locales y remotas |
+| `pnpm exec supabase db reset` | Reconstruir la base local desde migraciones |
+| `pnpm exec supabase db push --remote --dry-run --skip-vault` | Previsualizar migraciones remotas pendientes |
+| `pnpm exec supabase db push --remote --skip-vault` | Aplicar migraciones al proyecto vinculado |
+| `pnpm exec supabase gen types typescript --schema public` | Generar tipos desde la base local |
+| `pnpm exec supabase db pull` | Generar una migración a partir de cambios remotos |

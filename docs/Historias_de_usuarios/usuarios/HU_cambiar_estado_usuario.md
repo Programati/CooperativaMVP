@@ -37,9 +37,9 @@ Como **administrador**, quiero **activar o desactivar una cuenta sin eliminar su
 ## Referencias
 
 - Contrato: [`Contrato_changeUserStatus.md`](../../Contractos/users/Contrato_changeUserStatus.md).
-- Estado del perfil y relación con socios: [`01_schema.sql`](../../../supabase/migrations/20261123180319_01_schema.sql).
-- Protección actual del estado: [`02_functions_triggers.sql`](../../../supabase/migrations/20261123180320_02_functions_triggers.sql).
-- Políticas de estado y permisos: [`03_rls.sql`](../../../supabase/migrations/20261123180321_03_rls.sql).
+- Estado del perfil y relación con socios: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Protección actual del estado: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql) y [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
+- Políticas de estado y permisos: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - HU relacionada: [`HU_editar_usuario.md`](./HU_editar_usuario.md).
 
 ## Verificación

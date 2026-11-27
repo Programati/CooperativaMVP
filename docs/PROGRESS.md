@@ -2,7 +2,7 @@
 
 ## 1. Completado
 
-- **Base de datos remota (Supabase CLI):** Migraciones aplicadas (`01_schema`, `02_functions_triggers`, `03_rls`, `04_seed`), bucket privado `invoices` configurado, registro público cerrado y primer usuario `admin` activo.
+- **Base de datos remota (Supabase CLI):** Migraciones actuales (`extensions_and_types`, `tables_and_constraints`, `functions_and_procedures`, `triggers`, `rls_policies`, `seed`), bucket privado `invoices` configurado, registro público cerrado y primer usuario `admin` activo. Consultar `pnpm exec supabase migration list` para verificar el estado aplicado por entorno.
 - **Tipado:** `src/core/types/database.types.ts` generado desde la CLI.
 - **Infraestructura base:** Variables de entorno (`env.ts`), clientes de Supabase (`client.ts`, `server.ts`, `admin.ts`) y `src/proxy.ts` implementados y refactorizados según la estructura actual.
 - **Pantalla de bienvenida:** `src/app/page.tsx` y `src/app/layout.tsx` con `lang="es"` y metadata de CooperativaMVP. Con sesión y acceso, `/` redirige según rol (`/admin` o `/portal`); sin sesión o sin acceso muestra la bienvenida con botón a `/login`.

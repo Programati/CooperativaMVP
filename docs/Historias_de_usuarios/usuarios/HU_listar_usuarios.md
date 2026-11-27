@@ -36,9 +36,9 @@ Como **administrador**, quiero **consultar el listado de usuarios y localizar cu
 ## Referencias
 
 - Contrato: [`Contrato_listUsers.md`](../../Contractos/users/Contrato_listUsers.md).
-- Modelo de perfiles y asignaciones de roles: [`01_schema.sql`](../../../supabase/migrations/20261123180319_01_schema.sql).
-- Políticas de lectura: [`03_rls.sql`](../../../supabase/migrations/20261123180321_03_rls.sql).
-- Roles disponibles: [`04_seed.sql`](../../../supabase/migrations/20261123180322_04_seed.sql).
+- Modelo de perfiles y asignaciones de roles: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Políticas de lectura: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
+- Roles disponibles: [`seed`](../../../supabase/migrations/20261126031441_seed.sql).
 
 ## Verificación
 

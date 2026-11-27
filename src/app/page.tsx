@@ -1,30 +1,25 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FileText, LogIn, ShieldCheck } from "lucide-react";
 
-import { buttonVariants } from "@/components/ui/button";
-import { AppFooter } from "@/components/layout/app-footer";
+import { LogoutButton } from "@/features/auth/components/logout-button";
 import { AppHeader } from "@/components/layout/app-header";
+import { AppFooter } from "@/components/layout/app-footer";
+import { PublicFeatureList } from "@/components/layout/public-feature-list";
+import { LoginLink } from "@/features/auth/components/login-link";
+
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
 import { ROLE_HOME } from "@/core/types/auth/signIn.types";
-import { LogoutButton } from "@/features/auth/components/logout-button";
-import { cn } from "@/lib/utils";
 
-function LoginLink() {
-  return (
-    <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "gap-2")}>
-      <LogIn className="size-4" />
-      Iniciar sesión
-    </Link>
-  );
-}
-
-// Con acceso → destino según rol. Sin acceso → opción de cerrar sesión. Sin sesión → login.
 async function SessionAction() {
   const result = await getCurrentUser();
 
-  if (result.ok) redirect(ROLE_HOME[result.data.role]);
+  if (result.ok) {
+    redirect(
+      result.data.mustChangePassword
+        ? "/cambiar-contrasena"
+        : ROLE_HOME[result.data.role],
+    );
+  }
   if (result.code === "INTERNAL_ERROR") {
     throw new Error("No se pudo obtener el usuario actual");
   }
@@ -63,16 +58,7 @@ export default function Home() {
             <SessionAction />
           </Suspense>
 
-          <ul className="flex flex-col gap-3 text-sm text-zinc-600 sm:flex-row sm:gap-8">
-            <li className="flex items-center justify-center gap-2">
-              <FileText className="size-4 text-zinc-500" />
-              Tus facturas en un solo lugar
-            </li>
-            <li className="flex items-center justify-center gap-2">
-              <ShieldCheck className="size-4 text-zinc-500" />
-              Acceso privado y protegido
-            </li>
-          </ul>
+          <PublicFeatureList />
 
           <p className="text-xs text-zinc-500">
             ¿No tienes cuenta? Las cuentas las crea el administrador de la

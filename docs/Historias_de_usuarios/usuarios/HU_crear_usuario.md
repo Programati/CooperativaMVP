@@ -1,53 +1,56 @@
 # HU-USUARIOS-001 — Crear usuario
 
-> Estado: Borrador
+> Estado: Parcialmente implementado
 
 ## Historia
 
-Como **administrador**, quiero **crear una cuenta activa, asignarle uno o más roles y registrar sus datos de socio cuando corresponda**, para **dar acceso a las personas que forman parte de la cooperativa**.
+Como **administrador**, quiero **crear una cuenta, asignarle un único rol (administrador o socio) y registrar sus datos de perfil**, para **dar acceso a las personas que forman parte de la cooperativa**.
 
 ## Criterios de aceptación
 
 1. Dada una persona sin sesión, cuando intenta crear un usuario, entonces recibe `UNAUTHORIZED` y no se realizan cambios.
 2. Dado un usuario autenticado sin el permiso `users.manage`, cuando intenta crear un usuario, entonces recibe `FORBIDDEN` y no se realizan cambios.
-3. Dado un administrador autorizado, cuando completa los datos requeridos, entonces el sistema valida el email, nombre, apellido y teléfono conforme a las restricciones del modelo, y requiere al menos un rol activo disponible (`admin` o `member`).
-4. Dado que se incluye el rol `member`, cuando se crea la cuenta, entonces también se crea un único registro `members` vinculado al perfil, con `member_number` y `document_number` válidos y no utilizados. La cuenta y el registro de socio quedan activos.
-5. Dado que no se incluye el rol `member`, cuando se crea la cuenta, entonces no se crea un registro `members`.
-6. Dado que se asignan varios roles, cuando la creación termina, entonces todos quedan asignados. Si se asignan `admin` y `member`, se conserva la prioridad de acceso existente: `/admin`.
-7. Cuando la creación termina correctamente, entonces el perfil queda con estado `active`, los roles seleccionados están asignados y el usuario recibe una contraseña temporal generada por el sistema. La contraseña se muestra al administrador una sola vez, no se registra en logs y debe cambiarse antes de acceder al área protegida, según [`HU-AUTH-003`](../auth/HU_cambiar_contrasena_temporal.md).
+3. Dado un administrador autorizado, cuando accede a **Administración → Usuarios**, entonces puede crear ambos tipos desde un único formulario que valida email, nombre, apellido y teléfono conforme a las restricciones del modelo, y exige elegir exactamente un rol activo: `admin` o `member`.
+4. Dado que el rol elegido es `member`, cuando se crea la cuenta, entonces también se registran número de socio y documento válidos y no utilizados, y se crea un único registro `members` vinculado al perfil. La cuenta y el socio quedan activos.
+5. Dado que el rol elegido es `admin`, cuando se crea la cuenta, entonces no se solicitan ni se crean datos o registro de socio.
+6. Dado que el formulario recibe ambos roles o datos de socio para un administrador, cuando se valida, entonces responde `VALIDATION_ERROR` y no realiza cambios.
+7. Cuando la creación termina correctamente, entonces el perfil queda con estado `active`, solo el rol elegido está asignado y el usuario recibe una contraseña temporal generada por el sistema. La pantalla muestra el correo y la clave una sola vez e incluye un botón **Copiar contraseña** con confirmación; si copiar falla, informa el error y deja la clave seleccionable. No se guarda en almacenamiento persistente ni se registra en logs. El usuario debe cambiarla antes de acceder al área protegida, según [`HU-AUTH-003`](../auth/HU_cambiar_contrasena_temporal.md).
 8. Dado un email, número de socio o documento ya utilizado, cuando se intenta crear la cuenta, entonces recibe `CONFLICT` y no queda una cuenta activa incompleta.
 9. Dada una falla en cualquier etapa de la creación, cuando la operación termina, entonces no se informa éxito ni queda un perfil activo sin sus roles requeridos o, si corresponde, sin su registro de socio.
-10. Cuando la creación termina, entonces el administrador no puede recuperar ni volver a consultar la contraseña temporal.
+10. Cuando la creación termina, entonces el administrador no puede recuperar la contraseña temporal original; si se pierde, puede emitir una nueva bajo los permisos requeridos y el usuario debe cambiarla antes de acceder a datos protegidos.
 
 ## Fuera de alcance
 
 - Registro público de usuarios.
 - Crear roles o modificar sus permisos.
-- Recuperar o restablecer la contraseña de una cuenta ya creada.
+- Cargar o vincular facturas; se gestionan desde la sección Facturas.
+- Recuperar la contraseña original o restablecer una contraseña permanente fuera del flujo de reemisión temporal.
 - Eliminar físicamente usuarios.
 
 ## Alcance actual y pendientes
 
-- **Permiso actual:** `users.manage`; la creación del registro de socio requiere además `members.manage`. El rol `admin` recibe ambos permisos según el seed actual.
-- **Permiso previsto:** igual al actual.
-- **Implementado:** el trigger `on_auth_user_created` crea un perfil en estado `pending`; el CRUD todavía debe completar la activación, asignación de roles y, cuando aplique, creación del socio.
-- **Pendiente:** implementar la operación, la generación y entrega de la contraseña temporal, el cambio obligatorio en el primer acceso y el manejo de fallas parciales entre Supabase Auth y las tablas públicas.
+- **Permisos:** se requiere `users.manage`; para asignar `admin` también `roles.manage`, y para crear un socio también `members.manage`. El rol `admin` del seed tiene esos permisos.
+- **Control de permisos:** la Action valida estos permisos y la base de datos los hace cumplir mediante RLS y triggers.
+- **Bootstrap:** el primer administrador se crea manualmente; esta operación presupone que ya existe un administrador activo autorizado.
+- **Implementado:** el backend crea la cuenta y el perfil `pending`, asigna el rol único y activa el perfil mediante la RPC transaccional; `register_member()` registra socios. La contraseña temporal se puede reemitir sin recuperar la anterior y el cambio obligatorio tiene Action, schema y service.
+- **Implementado en el front:** formulario único de alta, campos condicionales por rol, confirmación con botón para copiar la contraseña temporal y ruta/formulario `/cambiar-contrasena`; las áreas `/admin` y `/portal` redirigen si el cambio sigue pendiente.
+- **Pendiente:** listado de usuarios e integración de la reemisión temporal desde ese listado; validar los flujos de extremo a extremo con Supabase.
 
 ## Decisiones pendientes
 
-- Definir una política concreta para generar la contraseña temporal y un flujo seguro de reemisión/restablecimiento si la respuesta de creación se pierde.
-- La marca `app_metadata.must_change_password`, la ruta `/cambiar-contrasena` y la exigencia de cambio antes de acceso quedan definidas en el contrato relacionado; su integración con Auth, layouts y RLS sigue pendiente de implementación.
+- Crear la interfaz de listado y reemisión temporal, reutilizando la confirmación de contraseña con botón para copiar.
+- Validar los flujos de error y respuesta perdida contra una instancia Supabase de desarrollo.
 
 ## Referencias
 
-- Contrato: [`Contrato_createUser.md`](../../Contractos/users/Contrato_createUser.md).
+- Contrato: [`Contrato_createUser.md`](../../Contratos/users/Contrato_createUser.md).
 - HU relacionada: [`HU_cambiar_contrasena_temporal.md`](../auth/HU_cambiar_contrasena_temporal.md).
-- Esquema de perfiles, roles y socios: [`01_schema.sql`](../../../supabase/migrations/20261123180319_01_schema.sql).
-- Creación automática de perfiles y protección de estado: [`02_functions_triggers.sql`](../../../supabase/migrations/20261123180320_02_functions_triggers.sql).
-- Permisos y acceso RLS: [`03_rls.sql`](../../../supabase/migrations/20261123180321_03_rls.sql) y [`04_seed.sql`](../../../supabase/migrations/20261123180322_04_seed.sql).
+- Esquema de perfiles, roles y socios: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Creación automática de perfiles y protección de estado: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql) y [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
+- Permisos y acceso RLS: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql) y [`seed`](../../../supabase/migrations/20261126031441_seed.sql).
 
 ## Verificación
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–10     | Pendiente de implementación y pruebas por escenario | Pendiente | — |
+| 1–10     | `pnpm build` y `pnpm lint`; falta prueba de extremo a extremo con Supabase | Parcial | 2026-11-27 |

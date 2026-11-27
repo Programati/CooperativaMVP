@@ -44,7 +44,7 @@ export const getCurrentUser = cache(async (): Promise<GetCurrentUserResult> => {
   // 1. Perfil: se verifica el estado antes de leer roles (RLS exige cuenta activa).
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("name, last_name, status")
+    .select("name, last_name, status, must_change_password")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -74,6 +74,7 @@ export const getCurrentUser = cache(async (): Promise<GetCurrentUserResult> => {
       name: profile.name,
       lastName: profile.last_name,
       role,
+      mustChangePassword: profile.must_change_password,
     },
   };
 });

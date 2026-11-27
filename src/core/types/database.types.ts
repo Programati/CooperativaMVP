@@ -301,9 +301,20 @@ export type Database = {
     };
     Functions: {
       current_member_id: { Args: never; Returns: string };
+      has_member_record: { Args: { p_profile_id: string }; Returns: boolean };
       has_permission: { Args: { p_code: string }; Returns: boolean };
+      is_password_change_pending: { Args: never; Returns: boolean };
       is_active_user: { Args: never; Returns: boolean };
       my_permissions: { Args: never; Returns: string[] };
+      provision_user: {
+        Args: {
+          p_document_number: string | null;
+          p_member_number: string | null;
+          p_role: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
       register_member: {
         Args: {
           p_document_number: string;

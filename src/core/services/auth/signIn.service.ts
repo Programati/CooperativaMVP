@@ -53,7 +53,7 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
   //    de user_roles y roles solo responden a cuentas activas.
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("status")
+    .select("status, must_change_password")
     .eq("id", auth.user.id)
     .maybeSingle();
 
@@ -74,6 +74,10 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
 
   const role = ROLE_PRIORITY.find((code) => activeCodes.includes(code));
   if (!role) return failAfterSignIn("FORBIDDEN");
+
+  if (profile.must_change_password) {
+    return { ok: true, data: { redirectTo: "/cambiar-contrasena" } };
+  }
 
   return { ok: true, data: { redirectTo: ROLE_HOME[role] } };
 }

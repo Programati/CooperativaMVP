@@ -39,7 +39,7 @@ Como **usuario con una sesión abierta**, quiero **cerrarla desde la aplicación
 - Tipo de respuesta y errores: [`action-result.ts`](../../../src/core/types/action-result.ts) (`ActionResult<null>`, `ErrorCode`).
 - Front: [`logout-button.tsx`](../../../src/features/auth/components/logout-button.tsx).
 - Cliente de servidor y cookies: [`server.ts`](../../../src/lib/supabase/server.ts).
-- Función/triggers de base de datos revisados: [`02_functions_triggers.sql`](../../../supabase/migrations/20261123180320_02_functions_triggers.sql).
+- Funciones/triggers de base de datos revisados: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql) y [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
 
 ### Consideraciones de base de datos
 

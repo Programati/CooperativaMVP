@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type SubmitEvent } from "react";
-import { toast } from "sonner";
 
+import { signInSchema } from "@/core/schemas/auth/auth.schema";
+import { signInAction } from "@/actions/auth/login.action";
+
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signInSchema } from "@/core/schemas/auth/auth.schema";
-
-import { signInAction } from "@/actions/auth/login.action";
 
 export function LoginForm() {
   const router = useRouter();
@@ -34,7 +34,7 @@ export function LoginForm() {
         return;
       }
 
-      // El servidor ya validó cuenta activa y rol: redirectTo es /admin o /portal.
+      // El servidor valida cuenta y rol; puede exigir el cambio de contraseña inicial.
       setEmail("");
       setPassword("");
       router.push(result.data.redirectTo);

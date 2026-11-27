@@ -1,6 +1,6 @@
 # HU-AUTH-003 — Cambiar contraseña temporal en el primer acceso
 
-> Estado: Borrador
+> Estado: Parcialmente implementado
 
 ## Historia
 
@@ -28,13 +28,12 @@ Como **usuario que recibió una contraseña temporal**, quiero **definir mi prop
 
 - **Permiso actual:** usuario autenticado con cambio obligatorio pendiente; solo puede actualizar su propia contraseña.
 - **Permiso previsto:** igual al actual.
-- **Implementado:** el inicio y cierre de sesión están implementados; este flujo y el estado que obliga al cambio todavía no existen.
-- **Pendiente:** definir la política de contraseña e implementar el estado `app_metadata.must_change_password`, su lectura verificada en login/layouts y la denegación de datos de negocio por RLS mientras el cambio esté pendiente.
+- **Implementado:** Action, schema y service para cambiar la clave; formulario y ruta `/cambiar-contrasena`; login y layouts bloquean el acceso a `/admin` y `/portal` hasta completar el cambio; RLS mantiene protegidos los datos de negocio.
+- **Pendiente:** validar el flujo completo contra Supabase y completar la reemisión desde la futura lista de usuarios.
 
 ## Decisiones pendientes
 
-- Definir longitud y reglas de la contraseña nueva, alineadas con la configuración de Supabase Auth.
-- Definir un flujo seguro de reemisión/restablecimiento si la respuesta de creación con la contraseña temporal se pierde.
+- Completar la interfaz para reemitir una contraseña temporal desde el listado de usuarios.
 
 ## Referencias
 
@@ -48,4 +47,4 @@ Como **usuario que recibió una contraseña temporal**, quiero **definir mi prop
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–8      | Pendiente de definición, implementación y pruebas por escenario | Pendiente | — |
+| 1–8      | `pnpm build` y `pnpm lint`; falta prueba de extremo a extremo con Supabase | Parcial | 2026-11-27 |
