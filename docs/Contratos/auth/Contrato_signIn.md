@@ -14,13 +14,15 @@
 | ----------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `signInAction`    | `src/actions/auth/login.action.ts`     | Ejecuta el login                                                                             |
 | `ActionResult<T>` | `src/core/types/action-result.ts`      | Tipa la respuesta; se discrimina por `ok` para leer `data` o `error` (`code`, `fieldErrors`) |
-| `SignInData`      | `src/core/types/auth/signIn.types.ts`  | Tipo de `data` en el caso de éxito (`redirectTo`)                                            |
+| `SignInData`      | `src/core/types/auth/signIn.types.ts`  | Tipo de `data` en el caso de éxito (`redirectTo`, `welcomeName`)                             |
 | `SignInInput`     | `src/core/schemas/auth/auth.schema.ts` | Tipo del input del formulario (solo el tipo)                                                 |
 
 **Por qué solo esto:** el front consume la Action y los tipos de su resultado. El Servicio es del
 back y no se importa en componentes cliente.
 
 ```tsx
+import { toast } from "sonner";
+
 const result = await signInAction(input);
 
 if (!result.ok) {
@@ -29,6 +31,7 @@ if (!result.ok) {
 }
 
 // result.data: SignInData
+toast.success(`¡Bienvenido, ${result.data.welcomeName}!`);
 router.push(result.data.redirectTo); // "/cambiar-contrasena", "/admin" o "/portal"
 router.refresh();
 ```
@@ -46,7 +49,7 @@ router.refresh();
 
 ## Destino según rol
 
-El servicio primero comprueba perfil y rol activo. Si la cuenta tiene `app_metadata.must_change_password = true`, devuelve el destino obligatorio de cambio; solo después de completar ese paso se navega al área según rol. Si tiene ambos roles, `admin` tiene prioridad.
+El servicio primero comprueba perfil y rol activo. Si `profiles.must_change_password = true`, devuelve el destino obligatorio de cambio; solo después de completar ese paso se navega al área según rol. Si tiene ambos roles, `admin` tiene prioridad.
 
 | Rol (`roles.code`) | `redirectTo` |
 | ------------------ | ------------ |
@@ -59,10 +62,10 @@ El acceso se define por **rol**, no por permisos (`member` no tiene permisos en 
 
 ## Éxito
 
-`ActionResult<SignInData>`, con `SignInData = { redirectTo: "/cambiar-contrasena" | "/admin" | "/portal" }`
+`ActionResult<SignInData>`, con `SignInData = { redirectTo: "/cambiar-contrasena" | "/admin" | "/portal"; welcomeName: string }`
 
 ```json
-{ "ok": true, "data": { "redirectTo": "/cambiar-contrasena" }, "message": "Sesión iniciada" }
+{ "ok": true, "data": { "redirectTo": "/cambiar-contrasena", "welcomeName": "Ana" }, "message": "Sesión iniciada" }
 ```
 
 ## Errores
@@ -101,7 +104,7 @@ Orden: **Zod → Servicio**. Al ser una action pública no hay sesión previa qu
   1. `auth.signInWithPassword`: error de Auth `invalid_credentials` o `user_banned` → `UNAUTHORIZED`; cualquier otra falla → `INTERNAL_ERROR`.
   2. Lee `profiles.status` del propio usuario. Si no es `active` → `FORBIDDEN`.
   3. Lee los roles activos del usuario y resuelve `redirectTo`. Sin rol `admin` ni `member` → `FORBIDDEN`.
-  4. Lee `app_metadata.must_change_password` de la respuesta verificada de Supabase Auth. Si es `true`, devuelve `/cambiar-contrasena`; si no, resuelve el destino por rol.
+  4. Lee `profiles.must_change_password` junto al nombre de perfil. Si la marca es `true`, devuelve `/cambiar-contrasena`; si no, resuelve el destino por rol. El nombre se devuelve como `welcomeName` para el toast de bienvenida.
   5. Si falla el paso 2, 3 o 4 (`FORBIDDEN` o `INTERNAL_ERROR`), ejecuta `auth.signOut({ scope: "local" })` para no dejar sesión abierta sin cerrar las demás sesiones del usuario.
 - **Base de datos (RLS):** lecturas con el cliente autenticado. `profiles_select_own` permite leer el
   propio perfil con cualquier estado; `user_roles_select_own` y `roles_select_assigned` exigen
@@ -113,7 +116,7 @@ Orden: **Zod → Servicio**. Al ser una action pública no hay sesión previa qu
 
 - Supabase Auth crea o actualiza las cookies de sesión mediante `@supabase/ssr` (cliente `server.ts`).
 - Con `FORBIDDEN` o `INTERNAL_ERROR` posterior al login, la sesión se cierra (`signOut`).
-- El cliente navega a `redirectTo` y ejecuta `router.refresh()`.
+- El cliente anuncia el inicio de sesión con un toast de bienvenida, navega a `redirectTo` y ejecuta `router.refresh()`.
 - No usa `createAdminClient()`.
 - `/` (con `getCurrentUser`) repite la misma validación como respaldo, por ejemplo
   cuando un usuario con sesión entra a `/login` y el proxy lo manda a `/`.
@@ -167,12 +170,13 @@ sequenceDiagram
           Service-->>Action: FORBIDDEN
         else rol activo encontrado
           Supabase-->>Service: roles activos
-          Service-->>Action: SignInData { redirectTo: /admin | /portal }
+          Service-->>Action: SignInData { redirectTo, welcomeName }
         end
       end
     end
     Action-->>Front: ActionResult<SignInData>
     opt result.ok
+      Front->>Front: toast.success(welcomeName)
       Front->>Front: router.push(redirectTo) + router.refresh()
     end
   end
@@ -181,9 +185,9 @@ sequenceDiagram
 ## Estado de implementación
 
 - **Implementado y probado en el front:**
-  - `src/core/types/auth/signIn.types.ts`: `ROLE_HOME`, `RoleCode` y `SignInData`.
-  - `signIn.service.ts`: login, verificación de `status`, resolución de rol y `redirectTo`, con `signOut` local ante `FORBIDDEN` o falla.
+  - `src/core/types/auth/signIn.types.ts`: `ROLE_HOME`, `RoleCode` y `SignInData` (`redirectTo`, `welcomeName`).
+  - `signIn.service.ts`: login, verificación de `status`, resolución de rol y `redirectTo`, y lectura del nombre de bienvenida desde el perfil; ejecuta `signOut` local ante `FORBIDDEN` o falla.
   - `login.action.ts`: devuelve `ActionResult<SignInData>`, sin `redirect`.
-  - `login-form.tsx`: muestra `result.error.message` y navega a `result.data.redirectTo` con `router.refresh()`.
-- **Pendiente:** ampliar `SignInData` para `/cambiar-contrasena`, leer la marca verificada `app_metadata.must_change_password` y cubrir el caso en la Action y las pruebas.
+  - `login-form.tsx`: muestra errores junto a los campos o en un aviso del formulario y, al ingresar, anuncia la bienvenida antes de navegar a `result.data.redirectTo` con `router.refresh()`.
+- La ruta `/cambiar-contrasena` forma parte de `SignInData` para permitir que la cuenta complete el cambio obligatorio antes de acceder al área según su rol.
 - La protección de `/admin` y `/portal`, incluida la redirección obligatoria si `must_change_password` es `true`, se documenta en [`Contrato_getCurrentUser.md`](./Contrato_getCurrentUser.md).

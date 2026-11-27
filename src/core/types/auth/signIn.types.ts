@@ -8,4 +8,5 @@ export type RoleCode = keyof typeof ROLE_HOME;
 
 export type SignInData = {
   redirectTo: (typeof ROLE_HOME)[RoleCode] | "/cambiar-contrasena";
+  welcomeName: string;
 };
