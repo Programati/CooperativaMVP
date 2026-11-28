@@ -33,7 +33,10 @@ export const ADMIN_SECTIONS_WITH_ICONS = [
   {
     ...ADMIN_SECTIONS[1],
     icon: UserPlusIcon,
-    actions: [{ ...USER_ACTIONS.create, icon: UserPlusIcon }],
+    actions: [
+      { ...USER_ACTIONS.list, icon: UsersThreeIcon },
+      { ...USER_ACTIONS.create, icon: UserPlusIcon },
+    ],
   },
   {
     ...ADMIN_SECTIONS[2],

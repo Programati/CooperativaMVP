@@ -12,6 +12,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 For frontend work in this repository, read and follow `.agents/skills/shadcn/SKILL.md`. Respect the project's `components.json` configuration and inspect existing components before adding or updating them.
 
+## Navigation and loading UX
+
+- For interactive GET forms that update search params on the current page (for example filters and searches), use Next.js client-side navigation instead of a native form submission that reloads the whole document. Prefer `Form` from `next/form` with a string `action`; do not pass `method`, since it overrides the component's client-navigation behavior.
+- Keep the URL as the source of truth when filters should be shareable or survive refresh. Continue validating params, checking authorization, and loading protected data on the server; smoother navigation must not move security-sensitive work to the client.
+- Show immediate pending feedback for slower submissions with `useFormStatus` and the project's Spinner/Button patterns, and provide an appropriate loading fallback for server-rendered results. Client-side navigation improves perceived continuity, but does not replace optimizing slow server or database work.
+- Use `next/link` for links and reserve `useRouter` for programmatic navigation.
+
 ## Form feedback and notifications
 
 - Show field-specific validation errors next to the relevant inputs, using the project's `Field` validation pattern (`data-invalid` and `aria-invalid`).

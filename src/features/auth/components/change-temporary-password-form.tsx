@@ -7,22 +7,31 @@ import { toast } from "sonner";
 import { changeTemporaryPasswordAction } from "@/actions/auth/changeTemporaryPassword.action";
 import { Button } from "@/components/ui/button";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { toFieldErrors } from "@/core/errors/zod-field-errors";
 import { changeTemporaryPasswordSchema } from "@/core/schemas/auth/changeTemporaryPassword.schema";
 import type { FieldErrors } from "@/core/types/action-result";
+import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 
 export function ChangeTemporaryPasswordForm() {
   const router = useRouter();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [isNewPasswordVisible, setIsNewPasswordVisible] = useState(false);
+  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] =
+    useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
 
@@ -54,6 +63,8 @@ export function ChangeTemporaryPasswordForm() {
 
         setNewPassword("");
         setConfirmPassword("");
+        setIsNewPasswordVisible(false);
+        setIsConfirmPasswordVisible(false);
         toast.success(result.message);
         router.replace(result.data.redirectTo);
         router.refresh();
@@ -76,23 +87,46 @@ export function ChangeTemporaryPasswordForm() {
       <FieldGroup>
         <Field data-invalid={Boolean(newPasswordError)}>
           <FieldLabel htmlFor="new-password">Nueva contraseña</FieldLabel>
-          <Input
-            id="new-password"
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(event) => {
-              setNewPassword(event.target.value);
-              setFieldErrors((current) => {
-                const next = { ...current };
-                delete next.newPassword;
-                delete next.confirmPassword;
-                return next;
-              });
-            }}
-            disabled={isPending}
-            aria-invalid={Boolean(newPasswordError)}
-          />
+          <InputGroup>
+            <InputGroupInput
+              id="new-password"
+              type={isNewPasswordVisible ? "text" : "password"}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => {
+                setNewPassword(event.target.value);
+                setFieldErrors((current) => {
+                  const next = { ...current };
+                  delete next.newPassword;
+                  delete next.confirmPassword;
+                  return next;
+                });
+              }}
+              disabled={isPending}
+              aria-invalid={Boolean(newPasswordError)}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-sm"
+                aria-label={
+                  isNewPasswordVisible
+                    ? "Ocultar nueva contraseña"
+                    : "Mostrar nueva contraseña"
+                }
+                aria-pressed={isNewPasswordVisible}
+                disabled={isPending}
+                onClick={() =>
+                  setIsNewPasswordVisible((visible) => !visible)
+                }
+              >
+                {isNewPasswordVisible ? (
+                  <EyeSlashIcon aria-hidden="true" />
+                ) : (
+                  <EyeIcon aria-hidden="true" />
+                )}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
           <FieldDescription>
             Debe tener entre 8 y 72 caracteres y no puede ser la contraseña
             temporal actual.
@@ -104,22 +138,45 @@ export function ChangeTemporaryPasswordForm() {
           <FieldLabel htmlFor="confirm-password">
             Confirmar contraseña
           </FieldLabel>
-          <Input
-            id="confirm-password"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(event) => {
-              setConfirmPassword(event.target.value);
-              setFieldErrors((current) => {
-                const next = { ...current };
-                delete next.confirmPassword;
-                return next;
-              });
-            }}
-            disabled={isPending}
-            aria-invalid={Boolean(confirmPasswordError)}
-          />
+          <InputGroup>
+            <InputGroupInput
+              id="confirm-password"
+              type={isConfirmPasswordVisible ? "text" : "password"}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                setFieldErrors((current) => {
+                  const next = { ...current };
+                  delete next.confirmPassword;
+                  return next;
+                });
+              }}
+              disabled={isPending}
+              aria-invalid={Boolean(confirmPasswordError)}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-sm"
+                aria-label={
+                  isConfirmPasswordVisible
+                    ? "Ocultar confirmación de contraseña"
+                    : "Mostrar confirmación de contraseña"
+                }
+                aria-pressed={isConfirmPasswordVisible}
+                disabled={isPending}
+                onClick={() =>
+                  setIsConfirmPasswordVisible((visible) => !visible)
+                }
+              >
+                {isConfirmPasswordVisible ? (
+                  <EyeSlashIcon aria-hidden="true" />
+                ) : (
+                  <EyeIcon aria-hidden="true" />
+                )}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
           <FieldError>{confirmPasswordError}</FieldError>
         </Field>
 

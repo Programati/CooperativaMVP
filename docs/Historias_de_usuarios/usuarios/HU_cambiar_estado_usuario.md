@@ -16,6 +16,8 @@ Como **administrador**, quiero **activar o desactivar una cuenta sin eliminar su
 6. Cuando se desactiva una cuenta, entonces no se eliminan el usuario de Auth, el perfil, los roles, el registro de socio ni las facturas. El estado `members.is_active` se conserva, ya que el estado de la cuenta y el de la membresía son independientes.
 7. Dado un usuario inactivo con al menos un rol activo disponible, cuando un administrador lo activa, entonces su perfil pasa a `active` y recupera el acceso correspondiente a sus roles.
 8. Cuando se reactiva una cuenta con los roles `admin` y `member`, entonces se conserva la prioridad de acceso existente a `/admin`.
+9. Desde el listado, antes de confirmar el cambio, se muestra un modal con nombre completo, email, roles, estado actual y la acción solicitada. Cancelar o cerrar el modal no cambia la cuenta.
+10. Después de un cambio exitoso se muestra una confirmación breve; si la operación falla, el error queda visible en el modal y el estado no se presenta como actualizado.
 
 ## Fuera de alcance
 
@@ -27,8 +29,8 @@ Como **administrador**, quiero **activar o desactivar una cuenta sin eliminar su
 
 - **Permiso actual:** `users.manage`, requerido para cambiar `profiles.status`.
 - **Permiso previsto:** igual al actual.
-- **Implementado:** la base de datos permite cambiar el estado a usuarios con `users.manage`; todavía no existen la operación de aplicación ni las protecciones de auto-desactivación y último administrador activo.
-- **Pendiente:** implementar activación/desactivación, sus protecciones y la revocación efectiva del acceso.
+- **Implementado:** acción, servicio, RPC transaccional, protección de auto-desactivación y serialización del último administrador; modal de confirmación desde el listado.
+- **Pendiente:** aplicar la migración en Supabase y verificar criterios con usuarios de prueba.
 
 ## Decisiones pendientes
 
@@ -46,4 +48,4 @@ Como **administrador**, quiero **activar o desactivar una cuenta sin eliminar su
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–8      | Pendiente de implementación y pruebas por escenario | Pendiente | — |
+| 1–10     | Pendiente de aplicación de migración y pruebas por escenario | Pendiente | — |

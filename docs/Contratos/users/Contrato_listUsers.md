@@ -43,6 +43,8 @@ Todos los campos son opcionales; sin input devuelve todas las cuentas.
 
 `search` coincide (sin distinguir mayúsculas ni acentos, por contenido) con `name`, `last_name` o email. Los filtros se combinan con AND.
 
+El front envía `"all"` para cualquiera de los filtros de rol o estado cuando no limita ese criterio; `listUsersSchema` lo normaliza a un filtro omitido antes de llamar al Servicio. La interfaz inicia con todos los roles y `status = "active"`; la opción de todos los estados no excluye cuentas `pending`.
+
 ```json
 { "search": "pérez", "roleCode": "member", "status": "active" }
 ```
@@ -79,11 +81,12 @@ type UserListItem = {
 }
 ```
 
-- Una fila por cuenta, aunque tenga varios roles (criterio 6).
+- Una fila por cuenta, aunque tenga varios roles (criterio 7).
 - Si se filtra por rol, cada fila sigue mostrando **todos** sus roles, no solo el filtrado.
 - Orden: `last_name`, `name` ascendente.
 - Lista vacía es un éxito con `data: []`.
-- Los campos se seleccionan explícitamente: nunca se devuelve `document_number`, contraseña, hash, tokens ni otro dato de `auth.users` salvo `email` (criterio 7).
+- Los campos se seleccionan explícitamente: nunca se devuelve `document_number`, contraseña, hash, tokens ni otro dato de `auth.users` salvo `email` (criterio 13).
+- Las acciones Editar y cambiar estado pertenecen a la interfaz; cambiar estado invoca [`Contrato_changeUserStatus.md`](./Contrato_changeUserStatus.md). El listado no modifica cuentas.
 
 ## Errores
 
@@ -159,3 +162,4 @@ sequenceDiagram
 1. **Origen del email y búsqueda por email.** `profiles` no guarda el email. Esta ficha asume el enfoque más simple para el MVP: leer emails por la API de administración de Auth y filtrar en memoria. Es válido para un volumen pequeño. Alternativas si crece: función SQL `SECURITY DEFINER` que exponga `id, email` solo con `users.manage`, o copiar el email a `profiles` (ambas requieren migración).
 2. **Paginación.** La HU no la pide; el contrato devuelve todo el conjunto. Definir límite o paginación si el padrón crece.
 3. **Lectura de nombres de rol.** Con las políticas actuales, un usuario con `users.manage` pero sin `roles.manage` no puede leer `roles` de otras cuentas (`roles_select_assigned` solo cubre los roles propios). Hoy `admin` tiene ambos permisos, así que funciona. Decidir si se exige `roles.manage` o se agrega una política de lectura del catálogo básico.
+4. **Tamaño del padrón.** Se obtiene el email con `auth.admin.listUsers` paginado y se unen solo en servidor; el resultado sigue sin paginación de interfaz. Agregar paginación del listado cuando el volumen lo requiera.

@@ -4,34 +4,44 @@
 
 ## Historia
 
-Como **administrador**, quiero **consultar el listado de usuarios y localizar cuentas por sus datos o estado**, para **gestionar el acceso a la cooperativa**.
+Como **administrador**, quiero **consultar y filtrar el listado de usuarios por rol, datos y estado**, para **gestionar el acceso a la cooperativa y verificar la cuenta antes de cambiarlo**.
 
 ## Criterios de aceptación
 
 1. Dada una persona sin sesión, cuando intenta consultar usuarios, entonces recibe `UNAUTHORIZED`.
 2. Dado un usuario autenticado sin el permiso `users.manage`, cuando intenta consultar usuarios, entonces recibe `FORBIDDEN`.
 3. Dado un administrador autorizado, cuando consulta el listado, entonces cada fila muestra nombre, apellido, email, roles asignados y estado del perfil (`pending`, `active` o `inactive`).
-4. Cuando el administrador busca por nombre, apellido o email, entonces el listado devuelve únicamente las cuentas que coinciden con el término ingresado.
-5. Cuando el administrador filtra por rol o estado, entonces el listado muestra únicamente las cuentas que cumplen los filtros seleccionados; se permite combinar filtros.
-6. Cuando una cuenta tiene varios roles, entonces se muestran todos los roles asignados, sin duplicar la cuenta en el listado.
-7. Cuando se consulta o filtra el listado, entonces no se exponen contraseñas, credenciales temporales, hashes ni otros secretos de Supabase Auth.
+4. Cuando el administrador busca por nombre, apellido o email, sin distinguir mayúsculas ni acentos, entonces el listado devuelve únicamente las cuentas que coinciden con el término ingresado.
+5. Cuando el administrador filtra por rol, puede seleccionar todos, solo administradores o solo socios.
+6. Cuando el administrador filtra por estado, puede seleccionar activos, dados de baja, pendientes o todos.
+7. Cuando selecciona filtros de rol y estado, entonces el listado muestra las cuentas que cumplen ambos filtros; una cuenta con varios roles aparece una sola vez y puede coincidir con más de un filtro de rol.
+8. Dado un administrador que consulta el listado por primera vez, entonces se muestran todos los roles y solo las cuentas activas por defecto. La opción de todos los estados incluye cuentas pendientes.
+9. Cada fila muestra un botón Editar deshabilitado hasta que se implemente la página de edición.
+10. En las cuentas activas e inactivas, el botón de cambio de estado abre un modal de confirmación con nombre, email, roles, estado actual y el cambio solicitado. No se modifica la cuenta hasta confirmar.
+11. Al confirmar, la operación usa [`HU-USUARIOS-005`](./HU_cambiar_estado_usuario.md); sus protecciones de permisos, auto-desactivación y último administrador siguen vigentes. Las cuentas pendientes no tienen acción de alta/baja.
+12. Una operación de cambio de estado exitosa muestra una confirmación breve; si falla, el error queda visible en el modal y no se presenta un éxito.
+13. Cuando se consulta o filtra el listado, entonces no se exponen contraseñas, credenciales temporales, hashes, documentos ni otros secretos de Supabase Auth.
 
 ## Fuera de alcance
 
 - Consultar o descargar facturas.
-- Crear, editar, activar, desactivar o eliminar usuarios.
+- Crear, editar o eliminar usuarios.
 - Mostrar el número de documento del socio en el listado.
+- Implementar la página de edición; el botón queda visible y deshabilitado hasta esa historia.
 
 ## Alcance actual y pendientes
 
 - **Permiso actual:** `users.manage`, disponible para el rol `admin` según el seed actual.
 - **Permiso previsto:** igual al actual.
-- **Implementado:** las políticas RLS permiten que un usuario con `users.manage` consulte perfiles y roles asignados; el listado de la aplicación todavía está pendiente.
-- **Pendiente:** implementar búsqueda, filtros y presentación del listado sin exponer datos de autenticación.
+- **Implementado:** página protegida, lectura mediante sesión/RLS, búsqueda y filtros de rol/estado, tabla de datos explícitos, confirmación de estado y acción de edición deshabilitada.
+- **Pendiente:** aplicar la nueva migración en el entorno de Supabase y verificar criterios con usuarios de prueba.
 
-## Decisiones pendientes
+## Decisiones de interfaz
 
-- Ninguna para esta operación.
+- El filtro de estado inicial es `active`; `all` incluye también perfiles `pending`.
+- La edición se muestra como acción futura deshabilitada.
+- El modal de confirmación muestra solo los datos necesarios para reconocer la cuenta: nombre completo, email, roles y estado. No muestra documento ni otros datos de socio.
+- El cambio de estado se implementa en la operación separada `changeUserStatus`, no dentro del servicio de listado.
 
 ## Referencias
 
@@ -44,4 +54,4 @@ Como **administrador**, quiero **consultar el listado de usuarios y localizar cu
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–7      | Pendiente de implementación y pruebas por escenario | Pendiente | — |
+| 1–13     | Pendiente de implementación y pruebas por escenario | Pendiente | — |

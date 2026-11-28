@@ -20,6 +20,12 @@ export const MEMBER_ACTIONS = {
 } as const;
 
 export const USER_ACTIONS = {
+  list: {
+    href: "/admin/users",
+    label: "Consultar usuarios",
+    description:
+      "Consulta cuentas, combina filtros por rol y estado, y cambia el acceso sin eliminar los datos.",
+  },
   create: {
     href: "/admin/users/create",
     label: "Registrar usuario",
@@ -70,7 +76,7 @@ export const ADMIN_SECTIONS = [
   },
   {
     label: "Usuarios",
-    description: "Crea cuentas administrativas o de socios.",
+    description: "Consulta y administra cuentas de usuarios.",
     actions: Object.values(USER_ACTIONS),
   },
   {
