@@ -181,14 +181,19 @@ export async function createUser(
   let rpcErrorCode: string | undefined;
 
   try {
-    const { error } = await supabase.rpc("provision_user", {
-      p_user_id: userId,
-      p_role: input.role,
-      p_member_number:
-        input.role === "member" ? input.member.memberNumber : null,
-      p_document_number:
-        input.role === "member" ? input.member.documentNumber : null,
-    });
+    const provisionParams =
+      input.role === "member"
+        ? {
+            p_user_id: userId,
+            p_role: input.role,
+            p_member_number: input.member.memberNumber,
+            p_document_number: input.member.documentNumber,
+          }
+        : {
+            p_user_id: userId,
+            p_role: input.role,
+          };
+    const { error } = await supabase.rpc("provision_user", provisionParams);
 
     if (!error) {
       return {
