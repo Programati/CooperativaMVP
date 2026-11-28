@@ -11,11 +11,7 @@ import { toast } from "sonner";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 
 import { signInAction } from "@/actions/auth/login.action";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -112,7 +108,9 @@ export function LoginForm() {
         console.error("LoginForm request failed", {
           errorName: error instanceof Error ? error.name : "UnknownError",
         });
-        setFormError("No se pudo completar el inicio de sesión. Inténtalo nuevamente.");
+        setFormError(
+          "No se pudo completar el inicio de sesión. Inténtalo nuevamente.",
+        );
       }
     });
   }
@@ -142,7 +140,9 @@ export function LoginForm() {
             onChange={(event) => updateField("email", event.target.value)}
             disabled={isPending}
             aria-invalid={Boolean(fieldErrors.email?.length)}
-            aria-describedby={fieldErrors.email?.length ? "email-error" : undefined}
+            aria-describedby={
+              fieldErrors.email?.length ? "email-error" : undefined
+            }
           />
           <FieldError id="email-error">{fieldErrors.email?.[0]}</FieldError>
         </Field>
@@ -155,9 +155,7 @@ export function LoginForm() {
               type={isPasswordVisible ? "text" : "password"}
               autoComplete="current-password"
               value={password}
-              onChange={(event) =>
-                updateField("password", event.target.value)
-              }
+              onChange={(event) => updateField("password", event.target.value)}
               disabled={isPending}
               aria-invalid={Boolean(fieldErrors.password?.length)}
               aria-describedby={
@@ -168,13 +166,13 @@ export function LoginForm() {
               <InputGroupButton
                 size="icon-sm"
                 aria-label={
-                  isPasswordVisible ? "Ocultar contraseña" : "Mostrar contraseña"
+                  isPasswordVisible
+                    ? "Ocultar contraseña"
+                    : "Mostrar contraseña"
                 }
                 aria-pressed={isPasswordVisible}
                 disabled={isPending}
-                onClick={() =>
-                  setIsPasswordVisible((visible) => !visible)
-                }
+                onClick={() => setIsPasswordVisible((visible) => !visible)}
               >
                 {isPasswordVisible ? (
                   <EyeSlashIcon aria-hidden="true" />
