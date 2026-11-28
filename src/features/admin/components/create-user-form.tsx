@@ -209,12 +209,12 @@ function CreateUserFormContent() {
                 onValueChange={updateRole}
                 variant="outline"
                 spacing={2}
-                className="w-full"
+                className="w-full flex-col sm:flex-row"
                 disabled={isPending}
               >
                 <ToggleGroupItem
                   value="admin"
-                  className="h-auto min-h-14 min-w-0 flex-1 justify-start"
+                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto"
                 >
                   <UserCircleIcon data-icon="inline-start" weight="regular" />
                   <span className="flex flex-col items-start gap-0.5 text-left">
@@ -226,7 +226,7 @@ function CreateUserFormContent() {
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="member"
-                  className="h-auto min-h-14 min-w-0 flex-1 justify-start"
+                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto"
                 >
                   <UsersThreeIcon data-icon="inline-start" weight="regular" />
                   <span className="flex flex-col items-start gap-0.5 text-left">
