@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   FloppyDiskIcon,
@@ -72,6 +72,12 @@ export function UserDetailPanel({ user }: UserDetailPanelProps) {
   const [documentNumber, setDocumentNumber] = useState(
     user.member?.documentNumber ?? "",
   );
+
+  useEffect(() => {
+    setActionError(null);
+    setFieldErrors({});
+    setTemporaryPassword(null);
+  }, [user.id]);
 
   function handleUpdateSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

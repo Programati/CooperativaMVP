@@ -12,7 +12,7 @@ type ReissueErrorCode = Extract<
 
 export type ReissueTemporaryPasswordResult =
   | { ok: true; data: ReissueTemporaryPasswordData }
-  | { ok: false; code: ReissueErrorCode };
+  | { ok: false; code: ReissueErrorCode; message?: string };
 
 export async function reissueTemporaryPassword(
   userId: string,
@@ -31,8 +31,17 @@ export async function reissueTemporaryPassword(
 
   if (profileError) return { ok: false, code: "INTERNAL_ERROR" };
   if (!profile) return { ok: false, code: "NOT_FOUND" };
-  if (profile.status !== "active" || !profile.must_change_password) {
-    return { ok: false, code: "FORBIDDEN" };
+  if (
+    (profile.status !== "active" && profile.status !== "pending") ||
+    !profile.must_change_password
+  ) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: !profile.must_change_password
+        ? "El usuario ya cambió su contraseña temporal."
+        : "Solo se puede reemitir contraseña a usuarios activos o pendientes.",
+    };
   }
 
   const { data: assignedRoles, error: rolesError } = await supabase
@@ -97,17 +106,6 @@ export async function reissueTemporaryPassword(
   if (authLookupError || !authData.user) {
     return { ok: false, code: "INTERNAL_ERROR" };
   }
-
-  const { data: markedProfile, error: markError } = await supabase
-    .from("profiles")
-    .update({ must_change_password: true })
-    .eq("id", userId)
-    .eq("status", "active")
-    .select("id")
-    .maybeSingle();
-
-  if (markError) return { ok: false, code: "INTERNAL_ERROR" };
-  if (!markedProfile) return { ok: false, code: "CONFLICT" };
 
   const temporaryPassword = generateTemporaryPassword();
   const { error: updateError } = await admin.auth.admin.updateUserById(
