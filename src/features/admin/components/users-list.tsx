@@ -5,6 +5,7 @@ import Link from "next/link";
 import Form from "next/form";
 import { useFormStatus } from "react-dom";
 import {
+  EyeIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   UserMinusIcon,
@@ -14,7 +15,8 @@ import {
 import { toast } from "sonner";
 
 import { changeUserStatusAction } from "@/actions/users/changeUserStatus.action";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getUserAction } from "@/actions/users/getUser.action";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +45,8 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { UserDetail } from "@/core/types/users/getUser.types";
 import {
   Select,
   SelectContent,
@@ -276,7 +280,24 @@ function ApplyFiltersButton() {
 function UserRow({ user }: { user: UserListItem }) {
   const [isPending, startTransition] = useTransition();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [userDetail, setUserDetail] = useState<UserDetail | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  async function handleOpenDetail() {
+    setIsDetailOpen(true);
+    setDetailError(null);
+    setDetailLoading(true);
+    const result = await getUserAction({ userId: user.id });
+    setDetailLoading(false);
+    if (!result.ok) {
+      setDetailError(result.error.message);
+      return;
+    }
+    setUserDetail(result.data);
+  }
   const targetStatus =
     user.status === "active" ? "inactive" : user.status === "inactive" ? "active" : null;
   const confirmationTitle =
@@ -342,9 +363,18 @@ function UserRow({ user }: { user: UserListItem }) {
               type="button"
               variant="outline"
               size="sm"
-              disabled
-              title="Disponible próximamente"
-              aria-label={`Editar ${displayName(user)} (disponible próximamente)`}
+              onClick={handleOpenDetail}
+              aria-label={`Ver detalle de ${displayName(user)}`}
+            >
+              <EyeIcon data-icon="inline-start" weight="regular" />
+              Ver
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={`/admin/users/${user.id}`} />}
+              aria-label={`Editar ${displayName(user)}`}
             >
               <PencilSimpleIcon data-icon="inline-start" weight="regular" />
               Editar
@@ -456,6 +486,111 @@ function UserRow({ user }: { user: UserListItem }) {
           </AlertDialogContent>
         </AlertDialog>
       )}
+
+      <AlertDialog
+        open={isDetailOpen}
+        onOpenChange={(open) => {
+          setIsDetailOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Detalle de usuario</AlertDialogTitle>
+            <AlertDialogDescription>
+              Información completa de la cuenta seleccionada.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {detailLoading ? (
+            <div className="flex flex-col gap-3 py-2">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-5 w-1/2" />
+            </div>
+          ) : detailError ? (
+            <Alert variant="destructive">
+              <AlertTitle>No se pudo cargar el detalle</AlertTitle>
+              <AlertDescription>{detailError}</AlertDescription>
+            </Alert>
+          ) : userDetail ? (
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Nombre completo
+                </dt>
+                <dd>
+                  {userDetail.name} {userDetail.lastName}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Correo electrónico
+                </dt>
+                <dd className="break-all">{userDetail.email}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Teléfono
+                </dt>
+                <dd>{userDetail.phone || "No registrado"}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Estado
+                </dt>
+                <dd>
+                  <StatusBadge status={userDetail.status} />
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Roles
+                </dt>
+                <dd className="flex flex-wrap gap-1.5">
+                  {userDetail.roles.length > 0 ? (
+                    userDetail.roles.map((role) => (
+                      <Badge key={role.code} variant="secondary">
+                        {role.name}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-muted-foreground">
+                      Sin roles asignados
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {userDetail.member ? (
+                <>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      Número de socio
+                    </dt>
+                    <dd>{userDetail.member.memberNumber}</dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      Documento
+                    </dt>
+                    <dd>{userDetail.member.documentNumber}</dd>
+                  </div>
+                </>
+              ) : null}
+            </dl>
+          ) : null}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cerrar</AlertDialogCancel>
+            <AlertDialogAction
+              nativeButton={false}
+              onClick={() => setIsDetailOpen(false)}
+              render={<Link href={`/admin/users/${user.id}`} />}
+            >
+              Editar usuario
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr";
 
-import { downloadMemberInvoiceAction } from "@/actions/invoices/downloadMemberInvoice.action";
 import {
   Card,
   CardContent,
@@ -12,21 +10,13 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
-import { MemberInvoiceDownloadButton } from "@/features/member/components/member-invoice-download-button";
+import { MemberInvoicesList } from "@/features/member/components/member-invoices-list";
 import { ROLE_HOME } from "@/core/types/auth/signIn.types";
 import { createClient } from "@/lib/supabase/server";
 
 type MemberInvoicesPageProps = {
   searchParams: Promise<{ download?: string | string[] }>;
 };
-
-function formatPeriod(period: string) {
-  return new Intl.DateTimeFormat("es-AR", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${period}T00:00:00Z`));
-}
 
 function MemberInvoicesFallback() {
   return (
@@ -140,83 +130,9 @@ async function MemberInvoicesContent({
   const downloadStatus = Array.isArray(download) ? download[0] : download;
 
   return (
-    <>
-      {downloadStatus && (
-        <p
-          role="alert"
-          className="border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-        >
-          {downloadStatus === "unavailable"
-            ? "No se encontró esa factura o no tienes acceso a ella."
-            : "No se pudo preparar la descarga. Inténtalo nuevamente."}
-        </p>
-      )}
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <ReceiptIcon
-              aria-hidden="true"
-              className="size-5 text-muted-foreground"
-              weight="regular"
-            />
-            <CardTitle>Historial de facturas</CardTitle>
-          </div>
-          <CardDescription>
-            Solo puedes consultar las facturas asociadas a tu número de socio.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {invoices.length === 0 ? (
-            <p className="py-6 text-sm text-muted-foreground">
-              Todavía no hay facturas disponibles para tu cuenta.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[32rem] text-left text-sm">
-                <thead>
-                  <tr className="border-b text-xs text-muted-foreground">
-                    <th scope="col" className="px-3 py-3 font-medium">
-                      Período
-                    </th>
-                    <th scope="col" className="px-3 py-3 font-medium">
-                      Número de factura
-                    </th>
-                    <th scope="col" className="px-3 py-3 text-right font-medium">
-                      Archivo
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((invoice) => (
-                    <tr
-                      key={invoice.id}
-                      className="border-b last:border-0"
-                    >
-                      <td className="px-3 py-4 capitalize">
-                        {formatPeriod(invoice.period)}
-                      </td>
-                      <td className="px-3 py-4 font-medium">
-                        {invoice.invoice_number}
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <form action={downloadMemberInvoiceAction}>
-                          <input
-                            type="hidden"
-                            name="invoiceId"
-                            value={invoice.id}
-                          />
-                          <MemberInvoiceDownloadButton />
-                        </form>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </>
+    <MemberInvoicesList
+      invoices={invoices}
+      downloadStatus={downloadStatus}
+    />
   );
 }

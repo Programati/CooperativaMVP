@@ -1,7 +1,5 @@
-"use client";
-
 import Link from "next/link";
-import { SignInIcon } from "@phosphor-icons/react";
+import { SignInIcon } from "@phosphor-icons/react/dist/ssr";
 
 import { Button } from "@/components/ui/button";
 

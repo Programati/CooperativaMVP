@@ -1,6 +1,4 @@
-"use client";
-
-import { FileTextIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import { FileTextIcon, ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr";
 
 export function PublicFeatureList() {
   return (
