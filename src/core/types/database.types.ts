@@ -147,6 +147,7 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          email: string
           id: string
           last_name: string
           must_change_password: boolean
@@ -157,6 +158,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          email: string
           id: string
           last_name: string
           must_change_password?: boolean
@@ -167,6 +169,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          email?: string
           id?: string
           last_name?: string
           must_change_password?: boolean
@@ -285,6 +288,7 @@ export type Database = {
       current_member_id: { Args: never; Returns: string }
       has_member_record: { Args: { p_profile_id: string }; Returns: boolean }
       has_permission: { Args: { p_code: string }; Returns: boolean }
+      has_permissions: { Args: { p_codes: string[] }; Returns: string[] }
       is_active_user: { Args: never; Returns: boolean }
       is_password_change_pending: { Args: never; Returns: boolean }
       my_permissions: { Args: never; Returns: string[] }

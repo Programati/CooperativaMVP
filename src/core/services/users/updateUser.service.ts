@@ -26,28 +26,13 @@ export async function updateUser(
   input: UpdateUserParsedInput,
   canManageMembers: boolean,
 ): Promise<ActionResult<UpdateUserData>> {
-  const adminClient = createAdminClient();
-  const { data: authData, error: authUpdateError } =
-    await adminClient.auth.admin.updateUserById(input.userId, {
-      email: input.email,
-      email_confirm: true,
-    });
+  const { data: currentProfile, error: currentProfileError } = await supabase
+    .from("profiles")
+    .select("email")
+    .eq("id", input.userId)
+    .maybeSingle();
 
-  if (authUpdateError) {
-    const msg = authUpdateError.message.toLowerCase();
-    if (msg.includes("already") || msg.includes("duplicate") || msg.includes("exists")) {
-      return {
-        ok: false,
-        error: {
-          code: "CONFLICT",
-          message: "Ya existe un usuario registrado con ese correo electrónico.",
-          fieldErrors: {
-            email: ["Ya existe un usuario registrado con ese correo electrónico."],
-          },
-        },
-      };
-    }
-
+  if (currentProfileError) {
     return {
       ok: false,
       error: {
@@ -57,16 +42,85 @@ export async function updateUser(
     };
   }
 
-  const { data: updatedProfile, error: profileError } = await supabase
-    .from("profiles")
-    .update({
-      name: input.name,
-      last_name: input.lastName,
-      phone: input.phone,
-    })
-    .eq("id", input.userId)
-    .select("id, name, last_name, phone")
-    .maybeSingle();
+  if (!currentProfile) {
+    return {
+      ok: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "No se encontró el usuario solicitado",
+      },
+    };
+  }
+
+  let resolvedEmail = currentProfile.email;
+  if (input.email !== currentProfile.email) {
+    const adminClient = createAdminClient();
+    const { data: authData, error: authUpdateError } =
+      await adminClient.auth.admin.updateUserById(input.userId, {
+        email: input.email,
+        email_confirm: true,
+      });
+
+    if (authUpdateError) {
+      const msg = authUpdateError.message.toLowerCase();
+      if (
+        msg.includes("already") ||
+        msg.includes("duplicate") ||
+        msg.includes("exists")
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: "CONFLICT",
+            message:
+              "Ya existe un usuario registrado con ese correo electrónico.",
+            fieldErrors: {
+              email: [
+                "Ya existe un usuario registrado con ese correo electrónico.",
+              ],
+            },
+          },
+        };
+      }
+
+      return {
+        ok: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: ERROR_MESSAGES.INTERNAL_ERROR,
+        },
+      };
+    }
+
+    resolvedEmail = authData.user?.email ?? input.email;
+  }
+
+  const [
+    { data: updatedProfile, error: profileError },
+    memberResult,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .update({
+        name: input.name,
+        last_name: input.lastName,
+        phone: input.phone,
+      })
+      .eq("id", input.userId)
+      .select("id, name, last_name, phone")
+      .maybeSingle(),
+    input.member && canManageMembers
+      ? supabase
+          .from("members")
+          .update({
+            member_number: input.member.memberNumber,
+            document_number: input.member.documentNumber,
+          })
+          .eq("profile_id", input.userId)
+          .select("member_number, document_number")
+          .maybeSingle()
+      : Promise.resolve({ data: undefined, error: null }),
+  ]);
 
   if (profileError) {
     return {
@@ -90,18 +144,8 @@ export async function updateUser(
 
   let updatedMember: UpdateUserData["member"] = undefined;
   if (input.member && canManageMembers) {
-    const { data: memberRow, error: memberError } = await supabase
-      .from("members")
-      .update({
-        member_number: input.member.memberNumber,
-        document_number: input.member.documentNumber,
-      })
-      .eq("profile_id", input.userId)
-      .select("member_number, document_number")
-      .maybeSingle();
-
-    if (memberError) {
-      if (memberError.code === "23505") {
+    if (memberResult.error) {
+      if (memberResult.error.code === "23505") {
         return {
           ok: false,
           error: {
@@ -120,10 +164,10 @@ export async function updateUser(
       };
     }
 
-    updatedMember = memberRow
+    updatedMember = memberResult.data
       ? {
-          memberNumber: memberRow.member_number,
-          documentNumber: memberRow.document_number,
+          memberNumber: memberResult.data.member_number,
+          documentNumber: memberResult.data.document_number,
         }
       : null;
   }
@@ -132,7 +176,7 @@ export async function updateUser(
     ok: true,
     data: {
       id: updatedProfile.id,
-      email: authData.user?.email ?? input.email,
+      email: resolvedEmail,
       name: updatedProfile.name,
       lastName: updatedProfile.last_name,
       phone: updatedProfile.phone,

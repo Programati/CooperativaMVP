@@ -42,8 +42,10 @@ export async function updateUserAction(
       };
     }
 
-    const { data: canManageUsers, error: permissionError } =
-      await supabase.rpc("has_permission", { p_code: "users.manage" });
+    const { data: permissions, error: permissionError } = await supabase.rpc(
+      "has_permissions",
+      { p_codes: ["users.manage", "members.manage"] },
+    );
 
     if (permissionError) {
       return {
@@ -55,6 +57,7 @@ export async function updateUserAction(
       };
     }
 
+    const canManageUsers = permissions?.includes("users.manage") ?? false;
     if (!canManageUsers) {
       return {
         ok: false,
@@ -77,23 +80,12 @@ export async function updateUserAction(
       };
     }
 
-    const { data: canManageMembers, error: memberPermissionError } =
-      await supabase.rpc("has_permission", { p_code: "members.manage" });
-
-    if (memberPermissionError) {
-      return {
-        ok: false,
-        error: {
-          code: "INTERNAL_ERROR",
-          message: ERROR_MESSAGES.INTERNAL_ERROR,
-        },
-      };
-    }
+    const canManageMembers = permissions?.includes("members.manage") ?? false;
 
     const result = await updateUser(
       supabase,
       parsed.data,
-      Boolean(canManageMembers),
+      canManageMembers,
     );
     if (!result.ok) {
       return result;

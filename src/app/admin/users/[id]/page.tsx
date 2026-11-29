@@ -105,9 +105,9 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
   }
 
   const supabase = await createClient();
-  const { data: canManageUsers, error: permissionError } = await supabase.rpc(
-    "has_permission",
-    { p_code: "users.manage" },
+  const { data: permissions, error: permissionError } = await supabase.rpc(
+    "has_permissions",
+    { p_codes: ["users.manage", "members.manage"] },
   );
 
   if (permissionError) {
@@ -119,6 +119,7 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
     );
   }
 
+  const canManageUsers = permissions?.includes("users.manage") ?? false;
   if (!canManageUsers) {
     redirect("/");
   }
@@ -134,22 +135,12 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
     );
   }
 
-  const { data: canReadMember, error: memberPermissionError } =
-    await supabase.rpc("has_permission", { p_code: "members.manage" });
-
-  if (memberPermissionError) {
-    return (
-      <UserDetailError
-        title="No se pudo validar el permiso de socios"
-        description="Inténtalo nuevamente más tarde."
-      />
-    );
-  }
+  const canReadMember = permissions?.includes("members.manage") ?? false;
 
   const result = await getUser(
     supabase,
     parsed.data.userId,
-    Boolean(canReadMember),
+    canReadMember,
   );
 
   if (!result.ok) {

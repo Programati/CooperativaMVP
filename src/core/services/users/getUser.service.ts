@@ -8,7 +8,6 @@ import type {
   UserDetailMember,
   UserDetailRole,
 } from "@/core/types/users/getUser.types";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 type RoleRelation = {
   code: string;
@@ -24,13 +23,30 @@ export async function getUser(
   userId: string,
   canReadMember: boolean,
 ): Promise<ActionResult<UserDetail>> {
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("id, name, last_name, phone, status")
-    .eq("id", userId)
-    .maybeSingle();
+  const [
+    { data: profile, error: profileError },
+    { data: userRoles, error: rolesError },
+    memberResult,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, email, name, last_name, phone, status")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("user_roles")
+      .select("roles(code, name)")
+      .eq("user_id", userId),
+    canReadMember
+      ? supabase
+          .from("members")
+          .select("id, member_number, document_number, is_active")
+          .eq("profile_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
 
-  if (profileError) {
+  if (profileError || rolesError || memberResult.error) {
     return {
       ok: false,
       error: {
@@ -50,21 +66,6 @@ export async function getUser(
     };
   }
 
-  const { data: userRoles, error: rolesError } = await supabase
-    .from("user_roles")
-    .select("roles(code, name)")
-    .eq("user_id", userId);
-
-  if (rolesError) {
-    return {
-      ok: false,
-      error: {
-        code: "INTERNAL_ERROR",
-        message: ERROR_MESSAGES.INTERNAL_ERROR,
-      },
-    };
-  }
-
   const roles: UserDetailRole[] = [];
   for (const row of userRoles ?? []) {
     const rel = row.roles as RoleRelation | RoleRelation[] | null;
@@ -79,51 +80,21 @@ export async function getUser(
 
   let member: UserDetailMember | null | undefined;
   if (canReadMember) {
-    const { data: memberRow, error: memberError } = await supabase
-      .from("members")
-      .select("id, member_number, document_number, is_active")
-      .eq("profile_id", userId)
-      .maybeSingle();
-
-    if (memberError) {
-      return {
-        ok: false,
-        error: {
-          code: "INTERNAL_ERROR",
-          message: ERROR_MESSAGES.INTERNAL_ERROR,
-        },
-      };
-    }
-
-    member = memberRow
+    member = memberResult.data
       ? {
-          id: memberRow.id,
-          memberNumber: memberRow.member_number,
-          documentNumber: memberRow.document_number,
-          isActive: memberRow.is_active,
+          id: memberResult.data.id,
+          memberNumber: memberResult.data.member_number,
+          documentNumber: memberResult.data.document_number,
+          isActive: memberResult.data.is_active,
         }
       : null;
-  }
-
-  const adminClient = createAdminClient();
-  const { data: authData, error: authUserError } =
-    await adminClient.auth.admin.getUserById(userId);
-
-  if (authUserError || !authData.user?.email) {
-    return {
-      ok: false,
-      error: {
-        code: "INTERNAL_ERROR",
-        message: ERROR_MESSAGES.INTERNAL_ERROR,
-      },
-    };
   }
 
   const detail: UserDetail = {
     id: profile.id,
     name: profile.name,
     lastName: profile.last_name,
-    email: authData.user.email,
+    email: profile.email,
     phone: profile.phone,
     status: profile.status,
     roles,

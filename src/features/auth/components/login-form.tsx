@@ -103,7 +103,6 @@ export function LoginForm() {
         setEmail("");
         setPassword("");
         router.push(result.data.redirectTo);
-        router.refresh();
       } catch (error) {
         console.error("LoginForm request failed", {
           errorName: error instanceof Error ? error.name : "UnknownError",

@@ -1,7 +1,6 @@
 import type { ErrorCode } from "@/core/types/action-result";
 import type { ListUsersInput } from "@/core/schemas/users/listUsers.schema";
 import type { UserListItem } from "@/core/types/users/listUsers.types";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 type ListUsersErrorCode = Extract<ErrorCode, "INTERNAL_ERROR">;
@@ -10,8 +9,6 @@ export type ListUsersResult =
   | { ok: true; data: UserListItem[] }
   | { ok: false; code: ListUsersErrorCode };
 
-const AUTH_PAGE_SIZE = 1000;
-
 function normalizeForSearch(value: string) {
   return value
     .normalize("NFD")
@@ -19,54 +16,22 @@ function normalizeForSearch(value: string) {
     .toLocaleLowerCase("es");
 }
 
-async function getEmailsByUserId(
-  userIds: Set<string>,
-): Promise<Map<string, string> | null> {
-  const admin = createAdminClient();
-  const emails = new Map<string, string>();
-  let page = 1;
-
-  while (emails.size < userIds.size) {
-    const { data, error } = await admin.auth.admin.listUsers({
-      page,
-      perPage: AUTH_PAGE_SIZE,
-    });
-
-    if (error) {
-      console.error("listUsers: could not read Auth users", {
-        errorName: error.name,
-      });
-      return null;
-    }
-
-    for (const user of data.users) {
-      if (userIds.has(user.id) && user.email) {
-        emails.set(user.id, user.email);
-      }
-    }
-
-    if (data.users.length < AUTH_PAGE_SIZE) break;
-    page += 1;
-  }
-
-  if (emails.size !== userIds.size) {
-    console.error("listUsers: profile email data is inconsistent");
-    return null;
-  }
-
-  return emails;
-}
-
 export async function listUsers(
   input: ListUsersInput,
 ): Promise<ListUsersResult> {
   try {
     const supabase = await createClient();
-    const { data: profiles, error: profilesError } = await supabase
-      .from("profiles")
-      .select("id, name, last_name, status")
-      .order("last_name", { ascending: true })
-      .order("name", { ascending: true });
+    const [
+      { data: profiles, error: profilesError },
+      { data: assignments, error: assignmentsError },
+    ] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, email, name, last_name, status")
+        .order("last_name", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase.from("user_roles").select("user_id, roles(code, name)"),
+    ]);
 
     if (profilesError) {
       console.error("listUsers: profile query failed", {
@@ -76,10 +41,6 @@ export async function listUsers(
     }
 
     if (!profiles.length) return { ok: true, data: [] };
-
-    const { data: assignments, error: assignmentsError } = await supabase
-      .from("user_roles")
-      .select("user_id, roles(code, name)");
 
     if (assignmentsError) {
       console.error("listUsers: role query failed", {
@@ -107,13 +68,6 @@ export async function listUsers(
       rolesByUserId.set(assignment.user_id, currentRoles);
     }
 
-    const emailsByUserId = await getEmailsByUserId(
-      new Set(profiles.map(({ id }) => id)),
-    );
-    if (!emailsByUserId) {
-      return { ok: false, code: "INTERNAL_ERROR" };
-    }
-
     const searchTerm = normalizeForSearch(input.search ?? "");
     const filteredProfiles = profiles.filter((profile) => {
       if (input.status && profile.status !== input.status) return false;
@@ -125,29 +79,21 @@ export async function listUsers(
 
       if (!searchTerm) return true;
 
-      const email = emailsByUserId.get(profile.id);
-      if (!email) return false;
-
-      return [profile.name, profile.last_name, email].some((value) =>
+      return [profile.name, profile.last_name, profile.email].some((value) =>
         normalizeForSearch(value).includes(searchTerm),
       );
     });
 
-    const users = filteredProfiles.map((profile): UserListItem => {
-      const email = emailsByUserId.get(profile.id);
-      if (!email) {
-        throw new Error("A user profile is missing its Auth email.");
-      }
-
-      return {
+    const users = filteredProfiles.map(
+      (profile): UserListItem => ({
         id: profile.id,
         name: profile.name,
         lastName: profile.last_name,
-        email,
+        email: profile.email,
         roles: rolesByUserId.get(profile.id) ?? [],
         status: profile.status,
-      };
-    });
+      }),
+    );
 
     return { ok: true, data: users };
   } catch (error) {

@@ -49,22 +49,24 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
     return { ok: false, code };
   }
 
-  // 1. Estado del perfil. Se verifica antes de leer roles porque las políticas
-  //    de user_roles y roles solo responden a cuentas activas.
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("name, status, must_change_password")
-    .eq("id", auth.user.id)
-    .maybeSingle();
+  // 1 y 2. Estado del perfil y roles activos en paralelo.
+  const [
+    { data: profile, error: profileError },
+    { data: userRoles, error: rolesError },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("name, status, must_change_password")
+      .eq("id", auth.user.id)
+      .maybeSingle(),
+    supabase
+      .from("user_roles")
+      .select("roles(code, is_active)")
+      .eq("user_id", auth.user.id),
+  ]);
 
   if (profileError) return failAfterSignIn("INTERNAL_ERROR");
   if (profile?.status !== "active") return failAfterSignIn("FORBIDDEN");
-
-  // 2. Roles activos del usuario.
-  const { data: userRoles, error: rolesError } = await supabase
-    .from("user_roles")
-    .select("roles(code, is_active)")
-    .eq("user_id", auth.user.id);
 
   if (rolesError) return failAfterSignIn("INTERNAL_ERROR");
 

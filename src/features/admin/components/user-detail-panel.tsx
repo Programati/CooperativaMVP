@@ -110,7 +110,6 @@ export function UserDetailPanel({ user }: UserDetailPanelProps) {
       }
 
       toast.success(result.message ?? "Usuario actualizado correctamente.");
-      router.refresh();
     });
   }
 

@@ -41,21 +41,24 @@ export const getCurrentUser = cache(async (): Promise<GetCurrentUserResult> => {
     };
   }
 
-  // 1. Perfil: se verifica el estado antes de leer roles (RLS exige cuenta activa).
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("name, last_name, status, must_change_password")
-    .eq("id", user.id)
-    .maybeSingle();
+  // 1 y 2. Perfil y roles activos en paralelo.
+  const [
+    { data: profile, error: profileError },
+    { data: userRoles, error: rolesError },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("name, last_name, status, must_change_password")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("user_roles")
+      .select("roles(code, is_active)")
+      .eq("user_id", user.id),
+  ]);
 
   if (profileError) return { ok: false, code: "INTERNAL_ERROR" };
   if (profile?.status !== "active") return { ok: false, code: "FORBIDDEN" };
-
-  // 2. Roles activos.
-  const { data: userRoles, error: rolesError } = await supabase
-    .from("user_roles")
-    .select("roles(code, is_active)")
-    .eq("user_id", user.id);
 
   if (rolesError) return { ok: false, code: "INTERNAL_ERROR" };
 
