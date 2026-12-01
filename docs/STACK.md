@@ -35,8 +35,14 @@ Respetar cada ítem. Mantener el alcance simple del MVP: no agregar librerías n
 ## 4. Estado y Validación
 
 - [ ] Validación y DTOs: Zod (esquemas compartidos entre formularios cliente y Server Actions)
-- [ ] Fetch inicial: Server Components directamente contra Supabase
-- [ ] Revalidación: `revalidatePath` desde Server Actions tras crear/editar socios, cambiar estados o subir facturas
+- [ ] Autenticación y autorización: Supabase SSR y comprobaciones de permisos en el servidor; la caché cliente nunca es fuente de verdad para sesión, rol o permisos
+- [ ] Lecturas iniciales y protegidas: Server Components / Server Actions y servicios de `src/core/services/`; los componentes cliente no consultan Supabase directamente
+- [ ] Caché de datos cliente: TanStack Query para lecturas reutilizadas en la sesión (por ejemplo, listados y detalles). `QueryClientProvider` vive en `src/app/providers.tsx`; sus valores predeterminados son `staleTime: 30s` y `gcTime: 5min`, ajustables por consulta según su tolerancia a datos desactualizados
+- [ ] Consultas TanStack: definir claves y hooks por funcionalidad, junto a la feature (por ejemplo, `src/features/admin/users/queries.ts` y `src/features/member/invoices/queries.ts`); las funciones de consulta llaman a Server Actions autorizadas, nunca a un cliente Supabase del navegador
+- [ ] Claves de consulta: incluir el usuario actual y los filtros/paginación relevantes; no incluir tokens ni credenciales. Limpiar la caché al cerrar sesión o cambiar de usuario y no persistir datos privados en `localStorage` o `sessionStorage`
+- [ ] Mutaciones: tras una mutación exitosa, invalidar las consultas TanStack afectadas; usar además `revalidatePath` cuando se deban actualizar rutas renderizadas en el servidor
+- [ ] Renderizado con caché: las páginas servidoras mantienen las comprobaciones de sesión y permisos; para evitar consultas repetidas del listado, el dato reutilizable se carga mediante la consulta cliente y no se vuelve a cargar directamente en el Server Component en cada navegación
+- [ ] Listados crecientes: aplicar filtros y paginación en la base de datos; cachear páginas/consultas individuales, no descargar ni retener todo el conjunto de datos
 
 ## 5. Diseño y Estilos
 
