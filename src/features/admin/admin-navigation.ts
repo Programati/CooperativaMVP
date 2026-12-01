@@ -18,32 +18,13 @@ export const INVOICE_ACTIONS = {
     href: "/admin/invoices",
     label: "Consultar facturas",
     description:
-      "Aquí iría el listado de facturas con acceso a sus datos y a la descarga segura del PDF.",
+      "Busca una factura por su número para consultar sus datos, descargar el PDF o eliminarla.",
   },
   create: {
     href: "/admin/invoices/create",
     label: "Registrar factura",
     description:
       "Asocia un socio, número y período a la factura y carga su PDF privado de hasta 10 MiB.",
-  },
-  edit: {
-    href: "/admin/invoices/edit",
-    label: "Editar factura",
-    description:
-      "Aquí iría la edición del número, período y archivo PDF. La factura conserva el socio asociado.",
-  },
-  delete: {
-    href: "/admin/invoices/delete",
-    label: "Eliminar factura",
-    description:
-      "Aquí iría la eliminación de la factura y de su PDF en el almacenamiento privado.",
-    destructive: true,
-  },
-  download: {
-    href: "/admin/invoices/download",
-    label: "Descargar PDF",
-    description:
-      "Aquí iría la descarga autorizada del PDF privado asociado a una factura.",
   },
 } as const;
 
@@ -56,7 +37,7 @@ export const ADMIN_SECTIONS = [
   {
     label: "Facturas",
     description:
-      "Consulta y gestión de facturas y de sus archivos PDF privados.",
+      "Registra facturas y consulta sus datos y archivos PDF privados.",
     actions: Object.values(INVOICE_ACTIONS),
   },
 ] as const;

@@ -2,6 +2,7 @@ export type MemberInvoiceItem = {
   id: string;
   period: string;
   invoice_number: string;
+  amount: number | null;
 };
 
 export type MemberInvoicesData =

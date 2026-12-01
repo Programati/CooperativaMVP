@@ -13,15 +13,24 @@ type InvoiceRow = {
   member_id: string;
   invoice_number: string;
   period: string;
+  amount: number | null;
 };
 
 function success(invoice: InvoiceRow): ActionResult<CreateInvoiceData> {
+  if (invoice.amount === null) {
+    console.error("createInvoice: persisted invoice is missing its amount", {
+      invoiceId: invoice.id,
+    });
+    return errorResult("INTERNAL_ERROR");
+  }
+
   return {
     ok: true,
     data: {
       invoiceId: invoice.id,
       memberId: invoice.member_id,
       invoiceNumber: invoice.invoice_number,
+      amount: invoice.amount,
       period: invoice.period,
     },
     message: "Factura registrada",
@@ -66,7 +75,7 @@ async function getPersistedInvoice(
   try {
     const { data, error } = await supabase
       .from("invoices")
-      .select("id, member_id, invoice_number, period")
+      .select("id, member_id, invoice_number, period, amount")
       .eq("file_path", filePath)
       .maybeSingle();
 
@@ -148,10 +157,11 @@ export async function createInvoice(
       .insert({
         member_id: member.id,
         invoice_number: input.invoiceNumber,
+        amount: input.amount,
         period: input.period,
         file_path: filePath,
       })
-      .select("id, member_id, invoice_number, period")
+      .select("id, member_id, invoice_number, period, amount")
       .single();
 
     if (insertError) {

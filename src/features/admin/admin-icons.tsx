@@ -2,11 +2,8 @@
 
 import {
   ArrowRightIcon,
-  DownloadSimpleIcon,
   FileTextIcon,
-  PencilSimpleIcon,
   ReceiptIcon,
-  TrashIcon,
   UserPlusIcon,
   UsersThreeIcon,
   UploadSimpleIcon,
@@ -33,9 +30,6 @@ export const ADMIN_SECTIONS_WITH_ICONS = [
     actions: [
       { ...INVOICE_ACTIONS.list, icon: FileTextIcon },
       { ...INVOICE_ACTIONS.create, icon: UploadSimpleIcon },
-      { ...INVOICE_ACTIONS.edit, icon: PencilSimpleIcon },
-      { ...INVOICE_ACTIONS.delete, icon: TrashIcon },
-      { ...INVOICE_ACTIONS.download, icon: DownloadSimpleIcon },
     ],
   },
 ] as const;

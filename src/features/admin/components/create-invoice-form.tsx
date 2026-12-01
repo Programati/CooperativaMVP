@@ -8,10 +8,12 @@ import {
   type ChangeEvent,
   type SubmitEvent,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { createInvoiceAction } from "@/actions/invoices/createInvoice.action";
+import { extractInvoicePdfAction } from "@/actions/invoices/extractInvoicePdf.action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,7 +37,10 @@ import { Spinner } from "@/components/ui/spinner";
 import type { FieldErrors } from "@/core/types/action-result";
 import type { CreateInvoiceData } from "@/core/types/invoices/createInvoice.types";
 import type { InvoiceMemberSearchResult } from "@/core/types/invoices/searchInvoiceMembers.types";
-import { useInvoiceMemberSearch } from "@/features/admin/invoices/queries";
+import {
+  invoiceMemberSearchQueryOptions,
+  useInvoiceMemberSearch,
+} from "@/features/admin/invoices/queries";
 import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
 
 type CreateInvoiceFormProps = {
@@ -48,7 +53,15 @@ function getMemberLabel(member: InvoiceMemberSearchResult) {
   return `Socio ${member.memberNumber} — ${member.lastName}, ${member.name} · Documento ${member.documentNumber}`;
 }
 
+function formatAmount(amount: number) {
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+  }).format(amount);
+}
+
 export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
+  const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [memberSearch, setMemberSearch] = useState("");
@@ -56,6 +69,14 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const [selectedMember, setSelectedMember] =
     useState<InvoiceMemberSearchResult | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [period, setPeriod] = useState("");
+  const [amount, setAmount] = useState("");
+  const [isExtractingPdf, setIsExtractingPdf] = useState(false);
+  const [pdfExtractionFeedback, setPdfExtractionFeedback] = useState<{
+    kind: "success" | "warning" | "error";
+    message: string;
+  } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [createdInvoice, setCreatedInvoice] =
@@ -83,6 +104,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const isDebouncing =
     !selectedMember &&
     memberSearch.trim().toLowerCase() !== debouncedSearch.trim().toLowerCase();
+  const canSearchMembers = searchTerm.length >= 2;
   const memberSearchQuery = useInvoiceMemberSearch(viewerId, searchTerm);
 
   function clearFieldError(field: string) {
@@ -95,8 +117,105 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setSelectedFile(event.currentTarget.files?.[0] ?? null);
-    clearFieldError("file");
+    const file = event.currentTarget.files?.[0] ?? null;
+    setSelectedFile(file);
+    setSelectedMember(null);
+    setMemberSearch("");
+    setDebouncedSearch("");
+    setInvoiceNumber("");
+    setPeriod("");
+    setAmount("");
+    setFieldErrors({});
+    setFormError(null);
+    setCreatedInvoice(null);
+    setCreatedMemberNumber(null);
+    setPdfExtractionFeedback(null);
+
+    if (file) void extractPdfData(file);
+  }
+
+  async function extractPdfData(file: File) {
+    setIsExtractingPdf(true);
+
+    try {
+      const extractionFormData = new FormData();
+      extractionFormData.set("file", file);
+      const result = await extractInvoicePdfAction(extractionFormData);
+
+      if (!result.ok) {
+        setPdfExtractionFeedback({
+          kind: "error",
+          message:
+            result.error.fieldErrors?.file?.[0] ?? result.error.message,
+        });
+        return;
+      }
+
+      const extracted = result.data;
+      setInvoiceNumber(extracted.invoiceNumber);
+      setPeriod(extracted.period);
+      setAmount(extracted.amount);
+      setMemberSearch(extracted.memberNumber);
+      setDebouncedSearch(extracted.memberNumber);
+
+      if (extracted.memberNumber.length < 2) {
+        setPdfExtractionFeedback({
+          kind: "warning",
+          message:
+            "Se extrajeron los datos, pero el número de socio es demasiado corto para verificarlo automáticamente. Selecciona el socio y confirma el documento.",
+        });
+        return;
+      }
+
+      try {
+        const members = await queryClient.fetchQuery(
+          invoiceMemberSearchQueryOptions(viewerId, extracted.memberNumber),
+        );
+        const matchedMember = members.find(
+          (member) =>
+            member.memberNumber.trim().toLowerCase() ===
+              extracted.memberNumber.trim().toLowerCase() &&
+            member.documentNumber.trim().toLowerCase() ===
+              extracted.documentNumber.trim().toLowerCase(),
+        );
+
+        if (matchedMember) {
+          setSelectedMember(matchedMember);
+          setMemberSearch(getMemberLabel(matchedMember));
+          setDebouncedSearch("");
+          setPdfExtractionFeedback({
+            kind: "success",
+            message: `Datos extraídos. Se verificó el socio ${extracted.memberNumber} y el documento ${extracted.documentNumber}; revisa los campos antes de registrar.`,
+          });
+          return;
+        }
+
+        setPdfExtractionFeedback({
+          kind: "warning",
+          message: `Se extrajeron los datos, pero no se encontró una coincidencia exacta para el socio ${extracted.memberNumber} y el documento ${extracted.documentNumber}. Selecciona el socio correcto manualmente.`,
+        });
+      } catch (error) {
+        console.error("CreateInvoiceForm member verification failed", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        setPdfExtractionFeedback({
+          kind: "warning",
+          message:
+            "Se extrajeron los datos, pero no se pudo verificar el socio automáticamente. Selecciónalo en la búsqueda y confirma el documento.",
+        });
+      }
+    } catch (error) {
+      console.error("CreateInvoiceForm PDF extraction failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      setPdfExtractionFeedback({
+        kind: "error",
+        message:
+          "No se pudo analizar el PDF. Verifica que tenga texto seleccionable y el modelo esperado, o completa los campos manualmente.",
+      });
+    } finally {
+      setIsExtractingPdf(false);
+    }
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -133,6 +252,10 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
         setMemberSearch("");
         setDebouncedSearch("");
         setSelectedFile(null);
+        setInvoiceNumber("");
+        setPeriod("");
+        setAmount("");
+        setPdfExtractionFeedback(null);
         formRef.current?.reset();
         toast.success("La factura se cargó correctamente.");
       } catch (error) {
@@ -149,7 +272,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const periodError = fieldErrors.period?.[0];
   const fileError = fieldErrors.file?.[0];
   const displayedFormError = formError ?? fieldErrors._form?.[0];
-  const canSearchMembers = searchTerm.length >= 2;
+  const isFormBusy = isPending || isExtractingPdf;
 
   return (
     <Card>
@@ -165,6 +288,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
           id="create-invoice-form"
           onSubmit={handleSubmit}
           noValidate
+          aria-busy={isFormBusy}
         >
           <FieldGroup className="gap-6">
             {displayedFormError && (
@@ -174,13 +298,35 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
               </Alert>
             )}
 
+            {pdfExtractionFeedback && (
+              <Alert
+                variant={
+                  pdfExtractionFeedback.kind === "error"
+                    ? "destructive"
+                    : "default"
+                }
+              >
+                <AlertTitle>
+                  {pdfExtractionFeedback.kind === "success"
+                    ? "Datos extraídos del PDF"
+                    : pdfExtractionFeedback.kind === "warning"
+                      ? "Revisa los datos del PDF"
+                      : "No se pudieron extraer los datos"}
+                </AlertTitle>
+                <AlertDescription>
+                  {pdfExtractionFeedback.message}
+                </AlertDescription>
+              </Alert>
+            )}
+
             {createdInvoice && (
               <Alert>
                 <AlertTitle>Factura registrada</AlertTitle>
                 <AlertDescription>
                   Factura {createdInvoice.invoiceNumber} del período{" "}
                   {createdInvoice.period.slice(0, 7)} asociada al socio{" "}
-                  {createdMemberNumber ?? createdInvoice.memberId}.
+                  {createdMemberNumber ?? createdInvoice.memberId}. Monto:{" "}
+                  {formatAmount(createdInvoice.amount)}.
                 </AlertDescription>
               </Alert>
             )}
@@ -198,7 +344,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 value={
                   selectedMember ? getMemberLabel(selectedMember) : memberSearch
                 }
-                disabled={isPending}
+                disabled={isFormBusy}
                 aria-invalid={Boolean(memberError)}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
@@ -233,6 +379,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 )}
               {!selectedMember &&
                 !isDebouncing &&
+                canSearchMembers &&
                 memberSearchQuery.isFetching && (
                   <div
                     className="flex items-center gap-2 text-sm text-muted-foreground"
@@ -255,8 +402,8 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 )}
               {!selectedMember &&
                 !isDebouncing &&
-                !memberSearchQuery.isFetching &&
                 canSearchMembers &&
+                !memberSearchQuery.isFetching &&
                 memberSearchQuery.data?.length === 0 && (
                   <p className="text-sm text-muted-foreground" role="status">
                     No se encontraron socios con esos datos.
@@ -264,6 +411,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 )}
               {!selectedMember &&
                 !isDebouncing &&
+                canSearchMembers &&
                 !memberSearchQuery.isFetching &&
                 memberSearchQuery.data &&
                 memberSearchQuery.data.length > 0 && (
@@ -278,7 +426,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                         type="button"
                         variant="outline"
                         className="h-auto justify-start whitespace-normal text-left"
-                        disabled={isPending}
+                        disabled={isFormBusy}
                         onClick={() => {
                           setSelectedMember(member);
                           setMemberSearch(getMemberLabel(member));
@@ -315,9 +463,13 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                   autoComplete="off"
                   maxLength={50}
                   required
-                  disabled={isPending}
+                  value={invoiceNumber}
+                  disabled={isFormBusy}
                   aria-invalid={Boolean(invoiceNumberError)}
-                  onChange={() => clearFieldError("invoiceNumber")}
+                  onChange={(event) => {
+                    setInvoiceNumber(event.currentTarget.value);
+                    clearFieldError("invoiceNumber");
+                  }}
                 />
                 <FieldError>{invoiceNumberError}</FieldError>
               </Field>
@@ -329,12 +481,38 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                   name="period"
                   type="month"
                   required
-                  disabled={isPending}
+                  value={period}
+                  disabled={isFormBusy}
                   aria-invalid={Boolean(periodError)}
-                  onChange={() => clearFieldError("period")}
+                  onChange={(event) => {
+                    setPeriod(event.currentTarget.value);
+                    clearFieldError("period");
+                  }}
                 />
                 <FieldDescription>Se acepta cualquier mes.</FieldDescription>
                 <FieldError>{periodError}</FieldError>
+              </Field>
+
+              <Field data-invalid={Boolean(fieldErrors.amount?.length)}>
+                <FieldLabel htmlFor="create-invoice-amount">Monto</FieldLabel>
+                <Input
+                  id="create-invoice-amount"
+                  name="amount"
+                  type="number"
+                  min="0.01"
+                  max="9999999999.99"
+                  step="0.01"
+                  required
+                  value={amount}
+                  disabled={isFormBusy}
+                  aria-invalid={Boolean(fieldErrors.amount?.length)}
+                  onChange={(event) => {
+                    setAmount(event.currentTarget.value);
+                    clearFieldError("amount");
+                  }}
+                />
+                <FieldDescription>Importe en pesos argentinos.</FieldDescription>
+                <FieldError>{fieldErrors.amount?.[0]}</FieldError>
               </Field>
             </FieldGroup>
 
@@ -347,7 +525,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 type="file"
                 accept="application/pdf,.pdf"
                 required
-                disabled={isPending}
+                disabled={isFormBusy}
                 aria-invalid={Boolean(fileError)}
                 tabIndex={-1}
                 className="sr-only"
@@ -357,7 +535,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={isPending}
+                  disabled={isFormBusy}
                   aria-label={
                     selectedFile
                       ? "Cambiar archivo PDF"
@@ -386,6 +564,15 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                     Ningún PDF seleccionado
                   </span>
                 )}
+                {isExtractingPdf && (
+                  <div
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                    role="status"
+                  >
+                    <Spinner />
+                    Analizando el PDF...
+                  </div>
+                )}
               </div>
               <FieldDescription>
                 PDF de hasta 10 MiB. El archivo se guarda en almacenamiento
@@ -397,11 +584,11 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
         </form>
       </CardContent>
       <CardFooter className="justify-end">
-        <Button type="submit" form="create-invoice-form" disabled={isPending}>
-          {isPending ? (
+        <Button type="submit" form="create-invoice-form" disabled={isFormBusy}>
+          {isFormBusy ? (
             <>
               <Spinner data-icon="inline-start" />
-              Registrando factura...
+              {isExtractingPdf ? "Analizando PDF..." : "Registrando factura..."}
             </>
           ) : (
             <>

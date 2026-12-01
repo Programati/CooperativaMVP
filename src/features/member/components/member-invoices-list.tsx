@@ -36,6 +36,15 @@ function formatPeriod(period: string) {
   }).format(new Date(`${period}T00:00:00Z`));
 }
 
+function formatAmount(amount: number | null) {
+  if (amount === null) return "No informado";
+
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+  }).format(amount);
+}
+
 export function MemberInvoicesList({
   viewerId,
   downloadStatus,
@@ -97,7 +106,7 @@ export function MemberInvoicesList({
               Todavía no hay facturas disponibles para tu cuenta.
             </p>
           ) : (
-            <Table className="min-w-[32rem] text-sm">
+            <Table className="min-w-[38rem] text-sm">
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col" className="px-3">
@@ -105,6 +114,9 @@ export function MemberInvoicesList({
                   </TableHead>
                   <TableHead scope="col" className="px-3">
                     Número de factura
+                  </TableHead>
+                  <TableHead scope="col" className="px-3 text-right">
+                    Monto
                   </TableHead>
                   <TableHead scope="col" className="px-3 text-right">
                     Archivo
@@ -119,6 +131,9 @@ export function MemberInvoicesList({
                     </TableCell>
                     <TableCell className="px-3 py-4 font-medium">
                       {invoice.invoice_number}
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-right">
+                      {formatAmount(invoice.amount)}
                     </TableCell>
                     <TableCell className="px-3 py-4 text-right">
                       <form action={downloadMemberInvoiceAction}>

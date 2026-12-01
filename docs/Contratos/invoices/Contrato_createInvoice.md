@@ -18,12 +18,14 @@ Formulario en **Administración → Facturas → Registrar factura**. Envía los
 | Import                 | Ruta | Para qué |
 | ---------------------- | ---- | -------- |
 | `createInvoiceAction`  | `src/actions/invoices/createInvoice.action.ts` | Registra la factura y su PDF |
+| `extractInvoicePdfAction` | `src/actions/invoices/extractInvoicePdf.action.ts` | Extrae datos del PDF para completar el formulario |
 | `useInvoiceMemberSearch` | `src/features/admin/invoices/queries.ts` | Busca socios y reutiliza resultados por sesión y término |
 | `ActionResult<T>`      | `src/core/types/action-result.ts` | Tipa éxito o error (`code`, `fieldErrors`) |
 | `CreateInvoiceData`    | `src/core/types/invoices/createInvoice.types.ts` | Datos públicos del resultado exitoso |
 
 La respuesta no incluye `file_path`, contenido del archivo ni una URL firmada. La descarga sigue
-usando el flujo protegido del portal del socio.
+usando el flujo protegido del portal del socio; el administrador consulta y descarga desde
+[`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md).
 
 ## Búsqueda del socio
 
@@ -45,10 +47,38 @@ La Action recibe `FormData` con estos campos:
 | --------------- | ----------------- | ------ | --------- |
 | `memberId`      | `string`          | UUID de una fila existente en `members`, activa o inactiva | Sí |
 | `invoiceNumber` | `string`          | Se recortan espacios externos; 1–50 caracteres; único globalmente | Sí |
+| `amount`        | `string`          | Monto positivo en pesos, máximo 2 decimales y hasta 10 dígitos enteros | Sí |
 | `period`        | `string`          | Cualquier mes válido `YYYY-MM`, pasado, actual o futuro; se persiste como el primer día del mes | Sí |
 | `file`          | `File`            | PDF, entre 1 byte y 10 MiB; MIME `application/pdf` y firma PDF válida | Sí |
 
 Se admiten socios activos e inactivos; no se limita el período a meses pasados.
+
+## Extracción de datos del PDF
+
+Al seleccionar un PDF, la acción protegida `extractInvoicePdfAction` lee el texto de su primera
+página y busca el modelo ordenado:
+
+```text
+Socio N°: S-0001
+Documento: 38784197
+Factura: TEST-2026-0001-01
+Periodo: 2026-01
+Monto: $ 10889.78
+```
+
+Los valores encontrados completan número de factura, período y monto. Socio y documento se
+contrastan con la búsqueda autorizada existente; solo se preselecciona el socio si ambos coinciden.
+Si el formato no coincide, el PDF es una imagen o no se encuentra el socio, se informa el motivo y
+se permite completar/revisar los campos manualmente. El administrador debe revisar los datos antes
+de registrar la factura. La extracción no sustituye la validación del esquema, autorización o
+constraints de la base de datos.
+
+La extracción usa el primer folio y requiere texto seleccionable. Los PDF escaneados como imagen
+necesitarían OCR, que no forma parte de este flujo.
+
+El monto se persiste como `numeric(12,2)`. Las facturas históricas quedan con `amount = NULL` porque
+no se puede inferir su importe sin volver a procesar sus PDF; la nueva Action siempre exige un monto
+positivo.
 
 El límite de la Server Action debe configurarse por encima de 10 MiB para incluir el overhead de
 `multipart/form-data` (por ejemplo, `experimental.serverActions.bodySizeLimit: "11mb"` en
@@ -66,6 +96,7 @@ type CreateInvoiceData = {
   invoiceId: string;
   memberId: string;
   invoiceNumber: string;
+  amount: number;
   period: string; // YYYY-MM-01
 };
 ```
@@ -77,6 +108,7 @@ type CreateInvoiceData = {
     "invoiceId": "uuid",
     "memberId": "uuid",
     "invoiceNumber": "F-2026-001",
+    "amount": 10889.78,
     "period": "2026-11-01"
   },
   "message": "Factura registrada"
@@ -91,7 +123,7 @@ El resultado no expone la ruta interna del archivo ni concede acceso de descarga
 | ------------------ | ------ | ------- | ---- |
 | `UNAUTHORIZED`     | No hay sesión activa | Necesitas iniciar sesión para continuar | No aplica |
 | `FORBIDDEN`        | La sesión no tiene `invoices.manage` o RLS deniega la escritura | No tienes permiso para realizar esta acción | No aplica |
-| `VALIDATION_ERROR` | ID, número, período o archivo inválido | Datos inválidos; incluye `fieldErrors` | No aplica |
+| `VALIDATION_ERROR` | ID, número, monto, período, archivo o formato de extracción inválido | Datos inválidos; incluye `fieldErrors` | No aplica |
 | `NOT_FOUND`        | El `memberId` no corresponde a un socio existente | No se encontró el recurso solicitado | No aplica |
 | `CONFLICT`         | Número duplicado o período ya registrado para el socio | No se pudo completar la operación por un conflicto | No aplica |
 | `INTERNAL_ERROR`   | Fallo de Storage, base de datos o compensación | Error inesperado. Inténtalo de nuevo | No aplica |
@@ -102,15 +134,17 @@ del archivo ni exponer detalles al cliente.
 
 ## Validación por capa
 
-Orden: **sesión → `invoices.manage` → Zod → Servicio → RLS/constraints**.
+Orden de registro: **sesión → `invoices.manage` → Zod → Servicio → RLS/constraints**.
 
 - **Action:** obtiene la sesión con el cliente de Supabase del servidor; sin usuario devuelve
   `UNAUTHORIZED`. Comprueba `has_permission('invoices.manage')`; si falta el permiso devuelve
   `FORBIDDEN`.
-- **Schema:** valida los campos y el objeto `File`, incluyendo tamaño, tipo MIME y firma PDF. El
-  período se normaliza al primer día del mes.
+- **Extracción:** la Action protegida valida el `File` y lee únicamente su primera página. Los datos
+  se usan como sugerencias editables; no se asume que el contenido del PDF sea confiable.
+- **Schema:** valida los campos y el objeto `File`, incluyendo tamaño, tipo MIME y firma PDF.
+  Valida el monto y normaliza el período al primer día del mes.
 - **Servicio:** confirma que existe el socio, crea una ruta aleatoria sin datos personales, sube el
-  archivo al bucket `invoices` y luego inserta la fila con el cliente de sesión.
+  archivo al bucket `invoices` y luego inserta la fila con el monto y el cliente de sesión.
 - **Base de datos y Storage:** RLS permite las escrituras únicamente a quien tiene
   `invoices.manage`. Los constraints únicos garantizan el número global y el par socio-período.
 
@@ -135,10 +169,10 @@ sesión para que las políticas RLS sean efectivas.
 
 ## Efectos secundarios
 
-- Crea un objeto privado en Storage y una fila en `public.invoices`.
+- Crea un objeto privado en Storage y una fila en `public.invoices`, incluyendo el monto.
 - Al completar el registro, el front muestra una notificación Sonner y mantiene visibles el número,
-  período y socio asociados. Los errores de validación se muestran junto a sus campos y los demás
-  errores en una alerta del formulario.
+  período, monto y socio asociados. El portal del socio también muestra el monto. Los errores de
+  validación se muestran junto a sus campos y los demás errores en una alerta del formulario.
 - La caché TanStack del portal del socio se actualiza en su próxima consulta/refetch; no se intenta
   invalidar la caché de otra sesión o dispositivo. La vista del socio no recibe una URL pública ni
   una URL firmada persistente.
@@ -150,12 +184,22 @@ sesión para que las políticas RLS sean efectivas.
 ```mermaid
 sequenceDiagram
   participant Front
+  participant Extract as extractInvoicePdfAction
+  participant Search as searchInvoiceMembersAction
   participant Action as createInvoiceAction
   participant Zod as Schema Zod
   participant Service
   participant Storage as Supabase Storage privado
   participant DB as Supabase DB (sesión + RLS)
-  Front->>Action: FormData(memberId, invoiceNumber, period, file)
+  Front->>Extract: FormData(file), al seleccionar PDF
+  Extract->>DB: validar sesión y has_permission('invoices.manage')
+  Extract->>Extract: validar PDF y extraer texto
+  Extract-->>Front: memberNumber, documentNumber, invoiceNumber, period, amount
+  Front->>Search: searchInvoiceMembersAction(memberNumber)
+  Search->>DB: search_invoice_members()
+  DB-->>Search: socios candidatos
+  Search-->>Front: coincidencias autorizadas
+  Front->>Action: FormData(memberId, invoiceNumber, amount, period, file)
   Action->>Action: validar sesión
   Action->>DB: has_permission('invoices.manage')
   alt sin sesión o sin permiso
@@ -172,7 +216,7 @@ sequenceDiagram
       Storage-->>Service: objeto creado
       Service->>DB: insertar factura (RLS + constraints)
       alt insert confirmado
-        DB-->>Service: invoiceId
+        DB-->>Service: invoiceId y amount
         Service-->>Action: CreateInvoiceData
         Action-->>Front: ActionResult de éxito
       else insert rechazado
@@ -189,6 +233,7 @@ sequenceDiagram
 ## Referencias de implementación existente
 
 - Esquema de `invoices` y constraints: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Persistencia del monto: [`add_invoice_amount`](../../../supabase/migrations/20261201000000_add_invoice_amount.sql).
 - Búsqueda protegida de socios: [`search_invoice_members`](../../../supabase/migrations/20261130000000_search_invoice_members.sql).
 - RLS y bucket privado: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
@@ -196,5 +241,5 @@ sequenceDiagram
 
 ## Estado
 
-Action, schema, servicio y formulario implementados. Pendiente validación de extremo a extremo con
-Supabase y verificación de los límites de carga del entorno de despliegue.
+Extracción, Action, schema, servicio y formulario implementados. Pendiente aplicar la migración del
+monto y validación de extremo a extremo con Supabase y el entorno de despliegue.

@@ -1,23 +1,8 @@
 import { z } from "zod";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+import { invoicePdfFileSchema } from "@/core/schemas/invoices/invoicePdfFile.schema";
 
-const invoiceFileSchema = z
-  .instanceof(File, { error: "Adjunta un archivo PDF" })
-  .refine((file) => file.size > 0, {
-    error: "El archivo no puede estar vacío",
-  })
-  .refine((file) => file.size <= MAX_FILE_SIZE, {
-    error: "El PDF no puede superar los 10 MiB",
-  })
-  .refine((file) => file.type === "application/pdf", {
-    error: "El archivo debe ser un PDF",
-  })
-  .refine(
-    async (file) => (await file.slice(0, 1024).text()).includes("%PDF-"),
-    { error: "El archivo no tiene una firma PDF válida" },
-  );
+const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export const createInvoiceSchema = z.strictObject({
   memberId: z
@@ -30,6 +15,16 @@ export const createInvoiceSchema = z.strictObject({
     .max(50, {
       error: "El número de factura no puede superar los 50 caracteres",
     }),
+  amount: z
+    .string({ error: "Ingresa el monto" })
+    .trim()
+    .regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/, {
+      error: "Ingresa un monto válido con hasta 2 decimales",
+    })
+    .transform(Number)
+    .refine((amount) => Number.isFinite(amount) && amount > 0, {
+      error: "El monto debe ser mayor que cero",
+    }),
   period: z
     .string({ error: "Selecciona un período" })
     .regex(PERIOD_PATTERN, { error: "Selecciona un mes válido" })
@@ -37,7 +32,7 @@ export const createInvoiceSchema = z.strictObject({
       error: "Selecciona un año válido",
     })
     .transform((value) => `${value}-01`),
-  file: invoiceFileSchema,
+  file: invoicePdfFileSchema,
 });
 
 export type CreateInvoiceInput = z.input<typeof createInvoiceSchema>;

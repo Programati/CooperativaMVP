@@ -49,6 +49,7 @@ export type Database = {
       }
       invoices: {
         Row: {
+          amount: number | null
           created_at: string
           file_path: string
           id: string
@@ -58,6 +59,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          amount?: number | null
           created_at?: string
           file_path: string
           id?: string
@@ -67,6 +69,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          amount?: number | null
           created_at?: string
           file_path?: string
           id?: string
