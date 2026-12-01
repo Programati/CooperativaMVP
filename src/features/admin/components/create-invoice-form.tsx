@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import type { FieldErrors } from "@/core/types/action-result";
 import type { CreateInvoiceData } from "@/core/types/invoices/createInvoice.types";
 import type { InvoiceMemberSearchResult } from "@/core/types/invoices/searchInvoiceMembers.types";
@@ -72,6 +73,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [period, setPeriod] = useState("");
   const [amount, setAmount] = useState("");
+  const [isPaid, setIsPaid] = useState(false);
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const [pdfExtractionFeedback, setPdfExtractionFeedback] = useState<{
     kind: "success" | "warning" | "error";
@@ -125,6 +127,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
     setInvoiceNumber("");
     setPeriod("");
     setAmount("");
+    setIsPaid(false);
     setFieldErrors({});
     setFormError(null);
     setCreatedInvoice(null);
@@ -255,6 +258,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
         setInvoiceNumber("");
         setPeriod("");
         setAmount("");
+        setIsPaid(false);
         setPdfExtractionFeedback(null);
         formRef.current?.reset();
         toast.success("La factura se cargó correctamente.");
@@ -270,6 +274,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const memberError = fieldErrors.memberId?.[0];
   const invoiceNumberError = fieldErrors.invoiceNumber?.[0];
   const periodError = fieldErrors.period?.[0];
+  const isPaidError = fieldErrors.isPaid?.[0];
   const fileError = fieldErrors.file?.[0];
   const displayedFormError = formError ?? fieldErrors._form?.[0];
   const isFormBusy = isPending || isExtractingPdf;
@@ -326,7 +331,8 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                   Factura {createdInvoice.invoiceNumber} del período{" "}
                   {createdInvoice.period.slice(0, 7)} asociada al socio{" "}
                   {createdMemberNumber ?? createdInvoice.memberId}. Monto:{" "}
-                  {formatAmount(createdInvoice.amount)}.
+                  {formatAmount(createdInvoice.amount)}. Estado:{" "}
+                  {createdInvoice.isPaid ? "Pagada" : "Pendiente"}.
                 </AlertDescription>
               </Alert>
             )}
@@ -513,6 +519,45 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
                 />
                 <FieldDescription>Importe en pesos argentinos.</FieldDescription>
                 <FieldError>{fieldErrors.amount?.[0]}</FieldError>
+              </Field>
+
+              <Field data-invalid={Boolean(isPaidError)}>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="create-invoice-payment-status">
+                      Estado de pago
+                    </FieldLabel>
+                    <FieldDescription>
+                      {isPaid
+                        ? "La factura se registrará como pagada."
+                        : "La factura se registrará como pendiente."}
+                    </FieldDescription>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="text-sm">
+                      {isPaid ? "Pagada" : "Pendiente"}
+                    </span>
+                    <Switch
+                      id="create-invoice-payment-status"
+                      checked={isPaid}
+                      disabled={isFormBusy}
+                      aria-invalid={Boolean(isPaidError)}
+                      onCheckedChange={(checked) => {
+                        setIsPaid(checked);
+                        clearFieldError("isPaid");
+                      }}
+                    />
+                  </div>
+                </div>
+                <input
+                  type="hidden"
+                  name="isPaid"
+                  value={isPaid ? "true" : "false"}
+                />
+                <FieldDescription>
+                  Puedes cambiarlo luego desde Consultar facturas.
+                </FieldDescription>
+                <FieldError>{isPaidError}</FieldError>
               </Field>
             </FieldGroup>
 

@@ -3,5 +3,6 @@ export type CreateInvoiceData = {
   memberId: string;
   invoiceNumber: string;
   amount: number;
+  isPaid: boolean;
   period: string;
 };

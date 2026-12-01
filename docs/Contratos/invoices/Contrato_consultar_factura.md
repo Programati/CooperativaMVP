@@ -1,4 +1,4 @@
-# Consultar, descargar y eliminar factura
+# Consultar, cambiar estado, descargar y eliminar factura
 
 | Campo | Valor |
 | ----- | ----- |
@@ -21,8 +21,9 @@ automáticamente al recuperar foco o conexión. Al editar el campo se oculta el 
 nueva consulta solo se activa cuando se envía el formulario. La clave incluye el usuario autenticado
 para no compartir detalles entre sesiones, y el detalle se oculta mientras se valida.
 
-Si existe el número, el detalle presenta el número de socio, documento, período y monto. Los montos
-históricos `NULL` se muestran como `No informado`. Si no existe, se informa `NOT_FOUND` sin mostrar
+Si existe el número, el detalle presenta el número de socio, documento, período, monto y estado de
+pago. Los montos históricos `NULL` se muestran como `No informado`. El administrador puede cambiar
+el estado entre pagada y pendiente desde el detalle. Si no existe, se informa `NOT_FOUND` sin mostrar
 datos de otra factura. La respuesta no incluye `file_path` ni una URL de descarga.
 
 ## Actions
@@ -30,6 +31,7 @@ datos de otra factura. La respuesta no incluye `file_path` ni una URL de descarg
 | Operación | Action | Autorización |
 | --------- | ------ | ------------ |
 | Consultar por número exacto | `getAdminInvoiceByNumberAction` | Sesión y `invoices.manage` |
+| Cambiar estado de pago | `updateInvoicePaymentStatusAction` | Sesión y `invoices.manage` |
 | Obtener enlace temporal de descarga | `getAdminInvoiceDownloadUrlAction` | Sesión y `invoices.manage` |
 | Eliminar factura y PDF | `deleteInvoiceAction` | Sesión y `invoices.manage` |
 
@@ -61,6 +63,7 @@ type AdminInvoiceDetails = {
   documentNumber: string;
   period: string;
   amount: number | null;
+  isPaid: boolean;
 };
 ```
 
@@ -75,6 +78,23 @@ Solo se devuelven los campos que necesita la interfaz. El PDF se recupera median
 | `FORBIDDEN` | No tiene `invoices.manage` |
 | `NOT_FOUND` | No existe una factura con ese número exacto |
 | `INTERNAL_ERROR` | Fallo al consultar factura o socio |
+
+## Actualización del estado de pago
+
+El detalle ofrece un interruptor **Pendiente/Pagada** y un botón explícito para guardar. La Action
+`updateInvoicePaymentStatusAction(invoiceId, isPaid)` valida el UUID y el booleano, vuelve a
+comprobar la sesión y `invoices.manage`, y modifica únicamente `invoices.is_paid`. RLS conserva la
+autorización administrativa y el trigger registra el cambio en auditoría. Los registros antiguos
+quedan como pendientes por el `DEFAULT false` de la migración.
+
+El socio ve el estado en su historial: verde para **Pagada** y amarillo para **Pendiente**.
+
+`ActionResult<{ invoiceId: string; isPaid: boolean }>`:
+
+- `VALIDATION_ERROR`: UUID o estado inválido.
+- `UNAUTHORIZED` / `FORBIDDEN`: sesión o permiso inválido.
+- `NOT_FOUND`: la factura ya no existe.
+- `INTERNAL_ERROR`: fallo al actualizar la fila.
 
 ## Descarga
 
@@ -127,6 +147,7 @@ eliminación o descarga.
 
 - Action de búsqueda: [`getAdminInvoiceByNumberAction`](../../../src/actions/invoices/getAdminInvoiceByNumber.action.ts).
 - Servicio de búsqueda: [`getAdminInvoiceByNumber`](../../../src/core/services/invoices/getAdminInvoiceByNumber.service.ts).
+- Action y servicio de estado: [`updateInvoicePaymentStatusAction`](../../../src/actions/invoices/updateInvoicePaymentStatus.action.ts) y [`updateInvoicePaymentStatus`](../../../src/core/services/invoices/updateInvoicePaymentStatus.service.ts).
 - Action de descarga: [`getAdminInvoiceDownloadUrlAction`](../../../src/actions/invoices/getAdminInvoiceDownloadUrl.action.ts).
 - Action y servicio de eliminación: [`deleteInvoiceAction`](../../../src/actions/invoices/deleteInvoice.action.ts) y [`deleteInvoice`](../../../src/core/services/invoices/deleteInvoice.service.ts).
 - Políticas de acceso: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).

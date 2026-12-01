@@ -19,7 +19,7 @@ export async function getAdminInvoiceByNumber(
 ): Promise<ActionResult<AdminInvoiceDetails>> {
   const { data: invoice, error: invoiceError } = await supabase
     .from("invoices")
-    .select("id, invoice_number, member_id, period, amount")
+    .select("id, invoice_number, member_id, period, amount, is_paid")
     .eq("invoice_number", invoiceNumber)
     .maybeSingle();
 
@@ -62,6 +62,7 @@ export async function getAdminInvoiceByNumber(
       documentNumber: member.document_number,
       period: invoice.period,
       amount: invoice.amount,
+      isPaid: invoice.is_paid,
     },
     message: "Factura consultada",
   };

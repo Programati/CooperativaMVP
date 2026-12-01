@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { deleteInvoiceAction } from "@/actions/invoices/deleteInvoice.action";
 import { getAdminInvoiceDownloadUrlAction } from "@/actions/invoices/getAdminInvoiceDownloadUrl.action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,12 +44,15 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
+import type { ActionResult } from "@/core/types/action-result";
 import type { AdminInvoiceDetails } from "@/core/types/invoices/adminInvoice.types";
 import {
   adminInvoiceQueryKeys,
   useAdminInvoiceByNumber,
 } from "@/features/admin/invoices/queries";
 import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
+import { updateInvoicePaymentStatusAction } from "@/actions/invoices/updateInvoicePaymentStatus.action";
 
 type InvoiceLookupProps = {
   viewerId: string;
@@ -98,6 +102,21 @@ export function InvoiceLookup({ viewerId }: InvoiceLookupProps) {
     invoiceQuery.data?.ok === true
       ? invoiceQuery.data.data
       : null;
+
+  function handlePaymentStatusUpdated(isPaid: boolean) {
+    if (!invoice) return;
+
+    queryClient.setQueryData<ActionResult<AdminInvoiceDetails>>(
+      adminInvoiceQueryKeys.invoiceByNumber(
+        viewerId,
+        invoice.invoiceNumber,
+      ),
+      (current) =>
+        current?.ok
+          ? { ...current, data: { ...current.data, isPaid } }
+          : current,
+    );
+  }
 
   function handleSearch(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -251,7 +270,13 @@ export function InvoiceLookup({ viewerId }: InvoiceLookupProps) {
         </Alert>
       )}
 
-      {invoice && <InvoiceDetails invoice={invoice} />}
+      {invoice && (
+        <InvoiceDetails
+          key={invoice.invoiceId}
+          invoice={invoice}
+          onPaymentStatusUpdated={handlePaymentStatusUpdated}
+        />
+      )}
 
       {invoice && (
         <AlertDialog
@@ -329,9 +354,21 @@ export function InvoiceLookup({ viewerId }: InvoiceLookupProps) {
   );
 }
 
-function InvoiceDetails({ invoice }: { invoice: AdminInvoiceDetails }) {
+function InvoiceDetails({
+  invoice,
+  onPaymentStatusUpdated,
+}: {
+  invoice: AdminInvoiceDetails;
+  onPaymentStatusUpdated: (isPaid: boolean) => void;
+}) {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [isDownloading, startDownloadTransition] = useTransition();
+  const [isPaid, setIsPaid] = useState(invoice.isPaid);
+  const [paymentStatusError, setPaymentStatusError] = useState<string | null>(
+    null,
+  );
+  const [isUpdatingPaymentStatus, startPaymentStatusTransition] =
+    useTransition();
 
   function handleDownload() {
     setDownloadError(null);
@@ -355,6 +392,36 @@ function InvoiceDetails({ invoice }: { invoice: AdminInvoiceDetails }) {
     });
   }
 
+  function handlePaymentStatusSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPaymentStatusError(null);
+    startPaymentStatusTransition(async () => {
+      try {
+        const result = await updateInvoicePaymentStatusAction(
+          invoice.invoiceId,
+          isPaid,
+        );
+        if (!result.ok) {
+          setPaymentStatusError(result.error.message);
+          return;
+        }
+
+        setIsPaid(result.data.isPaid);
+        onPaymentStatusUpdated(result.data.isPaid);
+        toast.success(
+          `Estado actualizado: ${result.data.isPaid ? "Pagada" : "Pendiente"}.`,
+        );
+      } catch (error) {
+        console.error("InvoiceDetails payment status update failed", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        setPaymentStatusError(
+          "No se pudo actualizar el estado. Inténtalo nuevamente.",
+        );
+      }
+    });
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -373,7 +440,59 @@ function InvoiceDetails({ invoice }: { invoice: AdminInvoiceDetails }) {
           <dd>{formatPeriod(invoice.period)}</dd>
           <dt className="text-muted-foreground">Monto</dt>
           <dd>{formatAmount(invoice.amount)}</dd>
+          <dt className="text-muted-foreground">Estado</dt>
+          <dd>
+            <Badge variant={invoice.isPaid ? "success" : "warning"}>
+              {invoice.isPaid ? "Pagada" : "Pendiente"}
+            </Badge>
+          </dd>
         </dl>
+
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={handlePaymentStatusSubmit}
+        >
+          <FieldGroup className="max-w-3xl sm:flex-row sm:items-end">
+            <Field className="flex-1">
+              <FieldLabel htmlFor="invoice-payment-status">
+                Estado de pago
+              </FieldLabel>
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="invoice-payment-status"
+                  checked={isPaid}
+                  disabled={isUpdatingPaymentStatus}
+                  aria-label="Cambiar estado de pago"
+                  onCheckedChange={(checked) => {
+                    setIsPaid(checked);
+                    setPaymentStatusError(null);
+                  }}
+                />
+                <span className="text-sm text-muted-foreground">
+                  {isPaid ? "Pagada" : "Pendiente"}
+                </span>
+              </div>
+            </Field>
+            <Button
+              type="submit"
+              disabled={isUpdatingPaymentStatus || isPaid === invoice.isPaid}
+            >
+              {isUpdatingPaymentStatus ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Guardando...
+                </>
+              ) : (
+                "Guardar estado"
+              )}
+            </Button>
+          </FieldGroup>
+          {paymentStatusError && (
+            <Alert variant="destructive">
+              <AlertDescription>{paymentStatusError}</AlertDescription>
+            </Alert>
+          )}
+        </form>
 
         {downloadError && (
           <Alert variant="destructive">

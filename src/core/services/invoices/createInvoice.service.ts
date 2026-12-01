@@ -14,6 +14,7 @@ type InvoiceRow = {
   invoice_number: string;
   period: string;
   amount: number | null;
+  is_paid: boolean;
 };
 
 function success(invoice: InvoiceRow): ActionResult<CreateInvoiceData> {
@@ -31,6 +32,7 @@ function success(invoice: InvoiceRow): ActionResult<CreateInvoiceData> {
       memberId: invoice.member_id,
       invoiceNumber: invoice.invoice_number,
       amount: invoice.amount,
+      isPaid: invoice.is_paid,
       period: invoice.period,
     },
     message: "Factura registrada",
@@ -75,7 +77,7 @@ async function getPersistedInvoice(
   try {
     const { data, error } = await supabase
       .from("invoices")
-      .select("id, member_id, invoice_number, period, amount")
+      .select("id, member_id, invoice_number, period, amount, is_paid")
       .eq("file_path", filePath)
       .maybeSingle();
 
@@ -158,10 +160,11 @@ export async function createInvoice(
         member_id: member.id,
         invoice_number: input.invoiceNumber,
         amount: input.amount,
+        is_paid: input.isPaid,
         period: input.period,
         file_path: filePath,
       })
-      .select("id, member_id, invoice_number, period, amount")
+      .select("id, member_id, invoice_number, period, amount, is_paid")
       .single();
 
     if (insertError) {

@@ -15,15 +15,17 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
    entonces recibe `FORBIDDEN` y no se realizan cambios.
 3. Dado un administrador autorizado, cuando abre **Administración → Facturas → Registrar factura**,
    entonces puede buscar y seleccionar un socio por número, apellido, nombre o documento, ingresar
-   el número, monto y período de factura, y adjuntar un PDF que complete esos datos desde el modelo
-   conocido cuando su texto sea legible.
+   el número, monto y período, elegir si la factura está pagada o pendiente, y adjuntar un PDF que
+   complete los datos disponibles del modelo conocido cuando su texto sea legible. El estado inicia
+   como pendiente, pero puede elegirse pagada.
 4. Cuando se envían los datos, entonces se valida que el socio exista (activo o inactivo), el número
    tenga entre 1 y 50 caracteres después de quitar espacios externos, el monto sea positivo con hasta
-   2 decimales, el período sea cualquier mes válido y el archivo sea un PDF de hasta 10 MiB.
+   2 decimales, el estado sea pagada o pendiente, el período sea cualquier mes válido y el archivo
+   sea un PDF de hasta 10 MiB.
 5. Cuando la factura se registra correctamente, entonces se guarda una fila vinculada al socio y el
    archivo queda en el bucket privado `invoices`; la ruta guardada en `invoices.file_path` coincide
-   con el nombre del objeto en Storage, el monto queda persistido, y la interfaz confirma la carga
-   mostrando el resumen de la factura y una notificación de éxito.
+   con el nombre del objeto en Storage, el monto y el estado de pago quedan persistidos, y la
+   interfaz confirma la carga mostrando el resumen de la factura y una notificación de éxito.
 6. Dado que ya existe una factura con el mismo número o para el mismo socio y período, cuando se
    intenta registrar otra, entonces se devuelve `CONFLICT` y se elimina el PDF recién subido; si la
    eliminación falla, se informa un error interno y se registra la ruta para conciliación.
@@ -50,7 +52,7 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 
 - Consulta y eliminación administrativa (cubiertas por
   [`HU-FACTURAS-002`](./HU_consultar_factura.md)) y edición de facturas.
-- Generación del PDF, pagos, notificaciones y conciliación contable.
+- Generación del PDF, procesamiento o conciliación automática de pagos, y notificaciones.
 - OCR de PDFs escaneados como imágenes.
 - Cambio de los estados de cuenta o membresía del socio.
 
@@ -60,8 +62,10 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 - **Implementado relacionado:** el modelo `invoices`, sus restricciones, auditoría, bucket privado
   `invoices` y políticas RLS; el portal del socio ya lista facturas y genera descargas autorizadas.
 - **Implementado:** búsqueda cacheada y protegida de socios, extracción del modelo de PDF con
-  revisión manual, persistencia del monto y del PDF privado, y compensación de Storage ante fallas
-  confirmadas de base de datos.
+  revisión manual, persistencia del monto, estado de pago y PDF privado, y compensación de Storage
+  ante fallas confirmadas de base de datos.
+- El estado `is_paid` es `false` por defecto para facturas existentes y nuevas, y puede actualizarse
+  desde **Consultar facturas**.
 - **Pendiente:** aplicar las migraciones de búsqueda y monto en Supabase y realizar las pruebas de
   extremo a extremo de registro, consulta y eliminación.
 - **Reglas acordadas:** se permiten facturas para socios activos e inactivos y cualquier mes válido,
@@ -73,6 +77,7 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 - Búsqueda de socios: [`Contrato_searchInvoiceMembers.md`](../../Contratos/invoices/Contrato_searchInvoiceMembers.md).
 - Esquema y restricciones: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
 - Persistencia del monto: [`add_invoice_amount`](../../../supabase/migrations/20261201000000_add_invoice_amount.sql).
+- Estado de pago: [`add_invoice_payment_status`](../../../supabase/migrations/20261201010000_add_invoice_payment_status.sql).
 - Políticas de acceso y bucket: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
 - Consulta de facturas del socio: [`getMemberInvoices`](../../../src/core/services/member/getMemberInvoices.service.ts).

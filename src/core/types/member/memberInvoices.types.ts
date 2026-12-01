@@ -3,6 +3,7 @@ export type MemberInvoiceItem = {
   period: string;
   invoice_number: string;
   amount: number | null;
+  is_paid: boolean;
 };
 
 export type MemberInvoicesData =

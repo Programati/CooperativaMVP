@@ -87,6 +87,19 @@ const STATUS_LABELS: Record<UserListItem["status"], string> = {
   inactive: "De baja",
 };
 
+const ROLE_FILTER_ITEMS = [
+  { value: "all", label: "Todos los roles" },
+  { value: "admin", label: "Administradores" },
+  { value: "member", label: "Socios" },
+] as const;
+
+const STATUS_FILTER_ITEMS = [
+  { value: "active", label: "Activos" },
+  { value: "inactive", label: "Dados de baja" },
+  { value: "pending", label: "Pendientes" },
+  { value: "all", label: "Todos los estados" },
+] as const;
+
 function displayName(user: UserListItem) {
   return `${user.lastName} ${user.name}`;
 }
@@ -377,6 +390,7 @@ function UsersFilters({
         <Field>
           <FieldLabel htmlFor="users-role-filter">Rol</FieldLabel>
           <Select
+            items={ROLE_FILTER_ITEMS}
             value={roleFilter}
             onValueChange={(value) => {
               if (value) setRoleFilter(value);
@@ -387,9 +401,11 @@ function UsersFilters({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="all">Todos los roles</SelectItem>
-                <SelectItem value="admin">Administradores</SelectItem>
-                <SelectItem value="member">Socios</SelectItem>
+                {ROLE_FILTER_ITEMS.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
               </SelectGroup>
             </SelectContent>
           </Select>
@@ -399,6 +415,7 @@ function UsersFilters({
         <Field>
           <FieldLabel htmlFor="users-status-filter">Estado de cuenta</FieldLabel>
           <Select
+            items={STATUS_FILTER_ITEMS}
             value={statusFilter}
             onValueChange={(value) => {
               if (value) setStatusFilter(value);
@@ -409,10 +426,11 @@ function UsersFilters({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="active">Activos</SelectItem>
-                <SelectItem value="inactive">Dados de baja</SelectItem>
-                <SelectItem value="pending">Pendientes</SelectItem>
-                <SelectItem value="all">Todos los estados</SelectItem>
+                {STATUS_FILTER_ITEMS.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
               </SelectGroup>
             </SelectContent>
           </Select>

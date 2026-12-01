@@ -48,10 +48,13 @@ La Action recibe `FormData` con estos campos:
 | `memberId`      | `string`          | UUID de una fila existente en `members`, activa o inactiva | Sí |
 | `invoiceNumber` | `string`          | Se recortan espacios externos; 1–50 caracteres; único globalmente | Sí |
 | `amount`        | `string`          | Monto positivo en pesos, máximo 2 decimales y hasta 10 dígitos enteros | Sí |
+| `isPaid`        | `string`          | `"true"` (pagada) o `"false"` (pendiente); se persiste como booleano | Sí; predeterminado `"false"` |
 | `period`        | `string`          | Cualquier mes válido `YYYY-MM`, pasado, actual o futuro; se persiste como el primer día del mes | Sí |
 | `file`          | `File`            | PDF, entre 1 byte y 10 MiB; MIME `application/pdf` y firma PDF válida | Sí |
 
 Se admiten socios activos e inactivos; no se limita el período a meses pasados.
+El estado se elige con un interruptor, que inicia como pendiente; puede modificarse después desde
+**Consultar facturas**.
 
 ## Extracción de datos del PDF
 
@@ -97,6 +100,7 @@ type CreateInvoiceData = {
   memberId: string;
   invoiceNumber: string;
   amount: number;
+  isPaid: boolean;
   period: string; // YYYY-MM-01
 };
 ```
@@ -109,6 +113,7 @@ type CreateInvoiceData = {
     "memberId": "uuid",
     "invoiceNumber": "F-2026-001",
     "amount": 10889.78,
+    "isPaid": false,
     "period": "2026-11-01"
   },
   "message": "Factura registrada"
@@ -123,7 +128,7 @@ El resultado no expone la ruta interna del archivo ni concede acceso de descarga
 | ------------------ | ------ | ------- | ---- |
 | `UNAUTHORIZED`     | No hay sesión activa | Necesitas iniciar sesión para continuar | No aplica |
 | `FORBIDDEN`        | La sesión no tiene `invoices.manage` o RLS deniega la escritura | No tienes permiso para realizar esta acción | No aplica |
-| `VALIDATION_ERROR` | ID, número, monto, período, archivo o formato de extracción inválido | Datos inválidos; incluye `fieldErrors` | No aplica |
+| `VALIDATION_ERROR` | ID, número, monto, estado de pago, período, archivo o formato de extracción inválido | Datos inválidos; incluye `fieldErrors` | No aplica |
 | `NOT_FOUND`        | El `memberId` no corresponde a un socio existente | No se encontró el recurso solicitado | No aplica |
 | `CONFLICT`         | Número duplicado o período ya registrado para el socio | No se pudo completar la operación por un conflicto | No aplica |
 | `INTERNAL_ERROR`   | Fallo de Storage, base de datos o compensación | Error inesperado. Inténtalo de nuevo | No aplica |
@@ -141,7 +146,7 @@ Orden de registro: **sesión → `invoices.manage` → Zod → Servicio → RLS/
   `FORBIDDEN`.
 - **Extracción:** la Action protegida valida el `File` y lee únicamente su primera página. Los datos
   se usan como sugerencias editables; no se asume que el contenido del PDF sea confiable.
-- **Schema:** valida los campos y el objeto `File`, incluyendo tamaño, tipo MIME y firma PDF.
+- **Schema:** valida los campos, el booleano de estado de pago y el objeto `File`, incluyendo tamaño, tipo MIME y firma PDF.
   Valida el monto y normaliza el período al primer día del mes.
 - **Servicio:** confirma que existe el socio, crea una ruta aleatoria sin datos personales, sube el
   archivo al bucket `invoices` y luego inserta la fila con el monto y el cliente de sesión.
@@ -170,6 +175,7 @@ sesión para que las políticas RLS sean efectivas.
 ## Efectos secundarios
 
 - Crea un objeto privado en Storage y una fila en `public.invoices`, incluyendo el monto.
+- El estado de pago se inicia según la opción seleccionada (pendiente por defecto); el administrador puede cambiarlo desde la consulta de facturas.
 - Al completar el registro, el front muestra una notificación Sonner y mantiene visibles el número,
   período, monto y socio asociados. El portal del socio también muestra el monto. Los errores de
   validación se muestran junto a sus campos y los demás errores en una alerta del formulario.
@@ -199,7 +205,7 @@ sequenceDiagram
   Search->>DB: search_invoice_members()
   DB-->>Search: socios candidatos
   Search-->>Front: coincidencias autorizadas
-  Front->>Action: FormData(memberId, invoiceNumber, amount, period, file)
+  Front->>Action: FormData(memberId, invoiceNumber, amount, isPaid, period, file)
   Action->>Action: validar sesión
   Action->>DB: has_permission('invoices.manage')
   alt sin sesión o sin permiso

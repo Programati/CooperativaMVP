@@ -19,6 +19,7 @@ export async function createInvoiceAction(
       memberId: formData.get("memberId"),
       invoiceNumber: formData.get("invoiceNumber"),
       amount: formData.get("amount"),
+      isPaid: formData.get("isPaid"),
       period: formData.get("period"),
       file: formData.get("file"),
     });

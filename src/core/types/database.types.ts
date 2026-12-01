@@ -53,6 +53,7 @@ export type Database = {
           created_at: string
           file_path: string
           id: string
+          is_paid: boolean
           invoice_number: string
           member_id: string
           period: string
@@ -63,6 +64,7 @@ export type Database = {
           created_at?: string
           file_path: string
           id?: string
+          is_paid?: boolean
           invoice_number: string
           member_id: string
           period: string
@@ -73,6 +75,7 @@ export type Database = {
           created_at?: string
           file_path?: string
           id?: string
+          is_paid?: boolean
           invoice_number?: string
           member_id?: string
           period?: string

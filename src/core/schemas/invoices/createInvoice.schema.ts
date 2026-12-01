@@ -25,6 +25,11 @@ export const createInvoiceSchema = z.strictObject({
     .refine((amount) => Number.isFinite(amount) && amount > 0, {
       error: "El monto debe ser mayor que cero",
     }),
+  isPaid: z
+    .enum(["true", "false"], {
+      error: "Selecciona el estado de pago",
+    })
+    .transform((value) => value === "true"),
   period: z
     .string({ error: "Selecciona un período" })
     .regex(PERIOD_PATTERN, { error: "Selecciona un mes válido" })

@@ -38,7 +38,7 @@ export async function getMemberInvoices(
 
   const { data: invoices, error: invoicesError } = await supabase
     .from("invoices")
-    .select("id, invoice_number, period, amount")
+    .select("id, invoice_number, period, amount, is_paid")
     .eq("member_id", member.id)
     .order("period", { ascending: false });
 

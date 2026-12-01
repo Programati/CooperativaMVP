@@ -10,6 +10,7 @@
 | `member_id`     | Socio existente; `ON DELETE RESTRICT` |
 | `invoice_number`| Obligatorio, recortado, 1–50 caracteres y único globalmente |
 | `amount`        | Monto positivo en pesos, precisión de 2 decimales; nullable solo para facturas históricas |
+| `is_paid`       | Booleano no nulo; `true` = pagada, `false` = pendiente; por defecto `false` |
 | `period`        | Obligatorio; fecha correspondiente al primer día del mes |
 | `file_path`     | Obligatorio, único, ruta PDF dentro del bucket `invoices` |
 | `created_at` / `updated_at` | Gestionados por la base de datos |
@@ -34,6 +35,7 @@ son la autoridad final ante solicitudes simultáneas.
 | Extraer datos del PDF | `extractInvoicePdfAction` | `invoices.manage` | [`Contrato_createInvoice.md`](./Contrato_createInvoice.md#extracción-de-datos-del-pdf) |
 | Registrar factura y PDF | `createInvoiceAction` | `invoices.manage` | [`Contrato_createInvoice.md`](./Contrato_createInvoice.md) |
 | Consultar factura por número exacto | `getAdminInvoiceByNumberAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md) |
+| Cambiar estado de pago | `updateInvoicePaymentStatusAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#actualización-del-estado-de-pago) |
 | Descargar factura administrativa | `getAdminInvoiceDownloadUrlAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#descarga) |
 | Eliminar factura y PDF | `deleteInvoiceAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#eliminación) |
 | Descargar factura del socio | `downloadMemberInvoiceAction` | Sesión y RLS de la membresía | Este contrato, sección [Descarga del socio](#descarga-del-socio) |
