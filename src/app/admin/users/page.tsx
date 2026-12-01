@@ -12,6 +12,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { listUsersSchema } from "@/core/schemas/users/listUsers.schema";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
+import { buildUsersListHref } from "@/features/admin/users/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { UsersList } from "@/features/admin/components/users-list";
 
@@ -128,6 +129,8 @@ async function UsersPageContent({ searchParams }: UsersPageProps) {
   const canReadMember = permissions?.includes("members.manage") ?? false;
 
   const params = await searchParams;
+  const roleFilter = getRoleFilter(params.roleCode);
+  const statusFilter = getStatusFilter(params.status);
   const parsedFilters = listUsersSchema.safeParse({
     search: params.search,
     roleCode: params.roleCode ?? "all",
@@ -148,8 +151,13 @@ async function UsersPageContent({ searchParams }: UsersPageProps) {
       viewerId={currentUserResult.data.id}
       canReadMember={canReadMember}
       filters={parsedFilters.data}
-      roleFilter={getRoleFilter(params.roleCode)}
-      statusFilter={getStatusFilter(params.status)}
+      roleFilter={roleFilter}
+      statusFilter={statusFilter}
+      returnTo={buildUsersListHref({
+        search: parsedFilters.data.search,
+        roleFilter,
+        statusFilter,
+      })}
     />
   );
 }

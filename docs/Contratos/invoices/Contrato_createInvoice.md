@@ -18,11 +18,24 @@ Formulario en **Administración → Facturas → Registrar factura**. Envía los
 | Import                 | Ruta | Para qué |
 | ---------------------- | ---- | -------- |
 | `createInvoiceAction`  | `src/actions/invoices/createInvoice.action.ts` | Registra la factura y su PDF |
+| `useInvoiceMemberSearch` | `src/features/admin/invoices/queries.ts` | Busca socios y reutiliza resultados por sesión y término |
 | `ActionResult<T>`      | `src/core/types/action-result.ts` | Tipa éxito o error (`code`, `fieldErrors`) |
 | `CreateInvoiceData`    | `src/core/types/invoices/createInvoice.types.ts` | Datos públicos del resultado exitoso |
 
 La respuesta no incluye `file_path`, contenido del archivo ni una URL firmada. La descarga sigue
 usando el flujo protegido del portal del socio.
+
+## Búsqueda del socio
+
+La página no carga una lista completa de socios al abrirse. El formulario busca después de escribir
+al menos 2 caracteres, con un debounce de 300 ms, por número de socio, nombre, apellido o documento.
+La acción [`searchInvoiceMembersAction`](./Contrato_searchInvoiceMembers.md) devuelve hasta 20
+coincidencias, incluyendo socios activos e inactivos.
+
+TanStack Query almacena las coincidencias por usuario autenticado y término normalizado durante
+5 minutos (30 minutos de retención en memoria). Un término coincidente y vigente se sirve desde
+caché; si no está o caducó, se vuelve a consultar. La página y la selección no descargan todos los
+socios al navegador.
 
 ## Input
 
@@ -123,9 +136,12 @@ sesión para que las políticas RLS sean efectivas.
 ## Efectos secundarios
 
 - Crea un objeto privado en Storage y una fila en `public.invoices`.
-- El front muestra el resultado del registro. La caché TanStack del portal del socio se actualiza
-  en su próxima consulta/refetch; no se intenta invalidar la caché de otra sesión o dispositivo.
-  La vista del socio no recibe una URL pública ni una URL firmada persistente.
+- Al completar el registro, el front muestra una notificación Sonner y mantiene visibles el número,
+  período y socio asociados. Los errores de validación se muestran junto a sus campos y los demás
+  errores en una alerta del formulario.
+- La caché TanStack del portal del socio se actualiza en su próxima consulta/refetch; no se intenta
+  invalidar la caché de otra sesión o dispositivo. La vista del socio no recibe una URL pública ni
+  una URL firmada persistente.
 - Las descargas continúan usando una URL firmada temporal, tras autorización RLS, como en la
   operación existente del portal.
 
@@ -173,6 +189,7 @@ sequenceDiagram
 ## Referencias de implementación existente
 
 - Esquema de `invoices` y constraints: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Búsqueda protegida de socios: [`search_invoice_members`](../../../supabase/migrations/20261130000000_search_invoice_members.sql).
 - RLS y bucket privado: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
 - Consulta y descarga del socio: [`getMemberInvoices`](../../../src/core/services/member/getMemberInvoices.service.ts) y [`downloadMemberInvoiceAction`](../../../src/actions/invoices/downloadMemberInvoice.action.ts).

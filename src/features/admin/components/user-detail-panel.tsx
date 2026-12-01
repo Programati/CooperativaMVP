@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { UserDetail } from "@/core/types/users/getUser.types";
+import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
 import {
   adminUserQueryKeys,
   useAdminUserDetail,
@@ -133,6 +134,12 @@ function UserDetailForm({
   const [documentNumber, setDocumentNumber] = useState(
     user.member?.documentNumber ?? "",
   );
+
+  useResetFormStateOnNavigation(() => {
+    setActionError(null);
+    setFieldErrors({});
+    setTemporaryPassword(null);
+  });
 
   function handleUpdateSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

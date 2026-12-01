@@ -16,13 +16,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getUserSchema } from "@/core/schemas/users/getUser.schema";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
 import { UserDetailPanel } from "@/features/admin/components/user-detail-panel";
+import { normalizeUsersListHref } from "@/features/admin/users/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 type UserDetailPageProps = {
   params: Promise<{
     id: string;
   }>;
+  searchParams: Promise<{
+    returnTo?: string | string[];
+  }>;
 };
+
+type UserDetailContentProps = Pick<UserDetailPageProps, "params">;
+type UserDetailBackLinkProps = Pick<UserDetailPageProps, "searchParams">;
 
 function UserDetailFallback() {
   return (
@@ -54,7 +61,10 @@ function UserDetailError({
   );
 }
 
-export default function UserDetailPage({ params }: UserDetailPageProps) {
+export default function UserDetailPage({
+  params,
+  searchParams,
+}: UserDetailPageProps) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
@@ -67,15 +77,9 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
           </p>
         </header>
 
-        <Button
-          variant="outline"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/admin/users" />}
-        >
-          <ArrowLeftIcon data-icon="inline-start" />
-          Volver al listado
-        </Button>
+        <Suspense fallback={<UserDetailBackLinkFallback />}>
+          <UserDetailBackLink searchParams={searchParams} />
+        </Suspense>
       </div>
 
       <Suspense fallback={<UserDetailFallback />}>
@@ -85,7 +89,32 @@ export default function UserDetailPage({ params }: UserDetailPageProps) {
   );
 }
 
-async function UserDetailContent({ params }: UserDetailPageProps) {
+async function UserDetailBackLink({ searchParams }: UserDetailBackLinkProps) {
+  const { returnTo } = await searchParams;
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      nativeButton={false}
+      render={<Link href={normalizeUsersListHref(returnTo)} />}
+    >
+      <ArrowLeftIcon data-icon="inline-start" />
+      Volver al listado
+    </Button>
+  );
+}
+
+function UserDetailBackLinkFallback() {
+  return (
+    <Button variant="outline" size="sm" disabled>
+      <ArrowLeftIcon data-icon="inline-start" />
+      Volver al listado
+    </Button>
+  );
+}
+
+async function UserDetailContent({ params }: UserDetailContentProps) {
   const currentUserResult = await getCurrentUser();
 
   if (!currentUserResult.ok) {

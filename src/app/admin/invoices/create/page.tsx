@@ -1,10 +1,16 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
-import { getInvoiceMembers } from "@/core/services/invoices/getInvoiceMembers.service";
 import { CreateInvoiceForm } from "@/features/admin/components/create-invoice-form";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +30,19 @@ function InvoiceCreationError({
 }
 
 export default function CreateInvoicePage() {
-  return <CreateInvoicePageContent />;
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">
+          Registrar factura
+        </h1>
+      </header>
+
+      <Suspense fallback={<InvoiceCreationFallback />}>
+        <CreateInvoicePageContent />
+      </Suspense>
+    </div>
+  );
 }
 
 async function CreateInvoicePageContent() {
@@ -68,48 +86,27 @@ async function CreateInvoicePageContent() {
     );
   }
 
-  const membersResult = await getInvoiceMembers(supabase);
-  if (!membersResult.ok) {
-    return (
-      <InvoiceCreationError
-        title="No se pudieron cargar los socios"
-        description={membersResult.error.message}
-      />
-    );
-  }
+  return <CreateInvoiceForm viewerId={currentUser.data.id} />;
+}
 
+function InvoiceCreationFallback() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          Registrar factura
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Asocia un PDF al socio. El acceso desde el portal depende de que su
-          membresía esté activa.
-        </p>
-      </header>
-
-      {membersResult.data.length === 0 ? (
-        <Alert>
-          <AlertTitle>No hay socios registrados</AlertTitle>
-          <AlertDescription>
-            Registra primero una cuenta de socio para poder asociarle una
-            factura.
-            <Button
-              render={<Link href="/admin/users/create" />}
-              nativeButton={false}
-              variant="link"
-              size="sm"
-              className="mt-2 px-0"
-            >
-              Registrar usuario
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <CreateInvoiceForm members={membersResult.data} />
-      )}
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>Datos de la factura</CardTitle>
+        <CardDescription>Validando la sesión y el permiso...</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        <Skeleton className="h-20 w-full max-w-2xl" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
+        <Skeleton className="h-16 w-full max-w-2xl" />
+        <div className="flex justify-end">
+          <Skeleton className="h-10 w-40" />
+        </div>
+      </CardContent>
+    </Card>
   );
 }

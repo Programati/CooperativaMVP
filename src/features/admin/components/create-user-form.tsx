@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition, type SubmitEvent } from "react";
-import { usePathname } from "next/navigation";
+import { useRef, useState, useTransition, type SubmitEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   UserCircleIcon,
@@ -40,6 +39,7 @@ import {
 import type { FieldErrors } from "@/core/types/action-result";
 import { TemporaryPasswordCard } from "@/features/admin/components/temporary-password-card";
 import { adminUserQueryKeys } from "@/features/admin/users/queries";
+import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
 
 type UserRole = CreateUserInput["role"];
 
@@ -62,9 +62,7 @@ const INITIAL_VALUES: UserFormValues = {
 };
 
 export function CreateUserForm() {
-  const pathname = usePathname();
-
-  return <CreateUserFormContent key={pathname} />;
+  return <CreateUserFormContent />;
 }
 
 function CreateUserFormContent() {
@@ -77,6 +75,17 @@ function CreateUserFormContent() {
     temporaryPassword: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
+  const resetAfterCreateRef = useRef(false);
+
+  useResetFormStateOnNavigation(() => {
+    setFieldErrors({});
+    if (resetAfterCreateRef.current) {
+      resetAfterCreateRef.current = false;
+      setRole("admin");
+      setValues(INITIAL_VALUES);
+      setCreatedUser(null);
+    }
+  });
 
   function updateField(field: keyof UserFormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -148,6 +157,7 @@ function CreateUserFormContent() {
         await queryClient.invalidateQueries({
           queryKey: adminUserQueryKeys.lists(),
         });
+        resetAfterCreateRef.current = true;
         setCreatedUser({
           email: parsed.data.email,
           temporaryPassword: result.data.temporaryPassword,
@@ -165,6 +175,7 @@ function CreateUserFormContent() {
   }
 
   function handleCreateAnother() {
+    resetAfterCreateRef.current = false;
     setValues(INITIAL_VALUES);
     setRole("admin");
     setFieldErrors({});
@@ -205,10 +216,6 @@ function CreateUserFormContent() {
 
             <FieldSet>
               <FieldLegend variant="label">Tipo de cuenta</FieldLegend>
-              <FieldDescription>
-                El rol se asigna al crear la cuenta y no se puede combinar con
-                otro.
-              </FieldDescription>
               <ToggleGroup
                 aria-label="Tipo de cuenta"
                 value={[role]}

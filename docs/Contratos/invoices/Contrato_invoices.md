@@ -29,6 +29,7 @@ son la autoridad final ante solicitudes simultáneas.
 
 | Operación | Action | Permiso | Contrato |
 | --------- | ------ | ------- | -------- |
+| Buscar socios para registrar factura | `searchInvoiceMembersAction` | `invoices.manage` | [`Contrato_searchInvoiceMembers.md`](./Contrato_searchInvoiceMembers.md) |
 | Registrar factura y PDF | `createInvoiceAction` | `invoices.manage` | [`Contrato_createInvoice.md`](./Contrato_createInvoice.md) |
 
 ## Referencias

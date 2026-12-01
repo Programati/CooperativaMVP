@@ -23,6 +23,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { toFieldErrors } from "@/core/errors/zod-field-errors";
 import { changeTemporaryPasswordSchema } from "@/core/schemas/auth/changeTemporaryPassword.schema";
 import type { FieldErrors } from "@/core/types/action-result";
+import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 
 export function ChangeTemporaryPasswordForm() {
@@ -34,6 +35,14 @@ export function ChangeTemporaryPasswordForm() {
     useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
+
+  useResetFormStateOnNavigation(() => {
+    setFieldErrors({});
+    setNewPassword("");
+    setConfirmPassword("");
+    setIsNewPasswordVisible(false);
+    setIsConfirmPasswordVisible(false);
+  });
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

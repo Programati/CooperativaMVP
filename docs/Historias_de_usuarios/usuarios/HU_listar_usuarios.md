@@ -10,17 +10,18 @@ Como **administrador**, quiero **consultar y filtrar el listado de usuarios por 
 
 1. Dada una persona sin sesión, cuando intenta consultar usuarios, entonces recibe `UNAUTHORIZED`.
 2. Dado un usuario autenticado sin el permiso `users.manage`, cuando intenta consultar usuarios, entonces recibe `FORBIDDEN`.
-3. Dado un administrador autorizado, cuando consulta el listado, entonces cada fila muestra nombre, apellido, email, roles asignados y estado del perfil (`pending`, `active` o `inactive`).
+3. Dado un administrador autorizado, cuando consulta el listado, entonces cada fila muestra apellido y nombre, roles asignados y estado del perfil (`pending`, `active` o `inactive`); el email no ocupa una columna del listado.
 4. Cuando el administrador busca por nombre, apellido o email, sin distinguir mayúsculas ni acentos, entonces el listado devuelve únicamente las cuentas que coinciden con el término ingresado.
 5. Cuando el administrador filtra por rol, puede seleccionar todos, solo administradores o solo socios.
 6. Cuando el administrador filtra por estado, puede seleccionar activos, dados de baja, pendientes o todos.
 7. Cuando selecciona filtros de rol y estado, entonces el listado muestra las cuentas que cumplen ambos filtros; una cuenta con varios roles aparece una sola vez y puede coincidir con más de un filtro de rol.
 8. Dado un administrador que consulta el listado por primera vez, entonces se muestran todos los roles y solo las cuentas activas por defecto. La opción de todos los estados incluye cuentas pendientes.
-9. Cada fila muestra un botón Editar deshabilitado hasta que se implemente la página de edición.
-10. En las cuentas activas e inactivas, el botón de cambio de estado abre un modal de confirmación con nombre, email, roles, estado actual y el cambio solicitado. No se modifica la cuenta hasta confirmar.
-11. Al confirmar, la operación usa [`HU-USUARIOS-005`](./HU_cambiar_estado_usuario.md); sus protecciones de permisos, auto-desactivación y último administrador siguen vigentes. Las cuentas pendientes no tienen acción de alta/baja.
-12. Una operación de cambio de estado exitosa muestra una confirmación breve; si falla, el error queda visible en el modal y no se presenta un éxito.
-13. Cuando se consulta o filtra el listado, entonces no se exponen contraseñas, credenciales temporales, hashes, documentos ni otros secretos de Supabase Auth.
+9. El listado se ordena ascendentemente por apellido y luego por nombre.
+10. Cada fila muestra un botón Editar deshabilitado hasta que se implemente la página de edición.
+11. En las cuentas activas e inactivas, el botón de cambio de estado abre un modal de confirmación con nombre, email, roles, estado actual y el cambio solicitado. No se modifica la cuenta hasta confirmar.
+12. Al confirmar, la operación usa [`HU-USUARIOS-005`](./HU_cambiar_estado_usuario.md); sus protecciones de permisos, auto-desactivación y último administrador siguen vigentes. Las cuentas pendientes no tienen acción de alta/baja.
+13. Una operación de cambio de estado exitosa muestra una confirmación breve; si falla, el error queda visible en el modal y no se presenta un éxito.
+14. Cuando se consulta o filtra el listado, entonces no se exponen contraseñas, credenciales temporales, hashes, documentos ni otros secretos de Supabase Auth.
 
 ## Fuera de alcance
 

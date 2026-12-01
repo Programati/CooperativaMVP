@@ -84,6 +84,7 @@ type UserListItem = {
 - Una fila por cuenta, aunque tenga varios roles (criterio 7).
 - Si se filtra por rol, cada fila sigue mostrando **todos** sus roles, no solo el filtrado.
 - Orden: `last_name`, `name` ascendente.
+- La interfaz muestra el nombre como `last_name name`; el email se conserva para permitir la búsqueda por email, pero no se presenta como columna del listado.
 - Lista vacía es un éxito con `data: []`.
 - Los campos se seleccionan explícitamente: nunca se devuelve `document_number`, contraseña, hash, tokens ni otro dato de `auth.users` salvo `email` (criterio 13).
 - Las acciones Editar y cambiar estado pertenecen a la interfaz; cambiar estado invoca [`Contrato_changeUserStatus.md`](./Contrato_changeUserStatus.md). El listado no modifica cuentas.

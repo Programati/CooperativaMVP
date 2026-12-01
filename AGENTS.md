@@ -25,3 +25,4 @@ For frontend work in this repository, read and follow `.agents/skills/shadcn/SKI
 - Show submission errors that do not belong to one field as a visible form-level message, not a toast. For authentication failures, use generic wording that does not reveal whether an account exists or which credential was incorrect.
 - Use Sonner toasts for brief, non-blocking confirmations after successful actions, such as a welcome message after login.
 - Keep important or actionable success details visible in the page. Avoid duplicating the same information in both a persistent success state and a toast.
+- Clear field-level and form-level errors when a form page is navigated away from. With Cache Components, pages can retain state while hidden, so use a `useLayoutEffect` cleanup (or the shared `useResetFormStateOnNavigation` hook) rather than relying on unmounts or pathname keys. Preserve draft values unless the flow requires resetting them; clear sensitive values when appropriate.

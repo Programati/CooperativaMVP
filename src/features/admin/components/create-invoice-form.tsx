@@ -1,10 +1,19 @@
 "use client";
 
-import { useRef, useState, useTransition, type SubmitEvent } from "react";
-import { UploadSimpleIcon } from "@phosphor-icons/react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ChangeEvent,
+  type SubmitEvent,
+} from "react";
+import { CheckCircleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { toast } from "sonner";
 
 import { createInvoiceAction } from "@/actions/invoices/createInvoice.action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,31 +31,59 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import type { FieldErrors } from "@/core/types/action-result";
 import type { CreateInvoiceData } from "@/core/types/invoices/createInvoice.types";
-import type { InvoiceMemberOption } from "@/core/types/invoices/invoiceMemberOption.types";
+import type { InvoiceMemberSearchResult } from "@/core/types/invoices/searchInvoiceMembers.types";
+import { useInvoiceMemberSearch } from "@/features/admin/invoices/queries";
+import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
 
 type CreateInvoiceFormProps = {
-  members: InvoiceMemberOption[];
+  viewerId: string;
 };
 
-export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
+const SEARCH_DEBOUNCE_MS = 300;
+
+function getMemberLabel(member: InvoiceMemberSearchResult) {
+  return `Socio ${member.memberNumber} — ${member.lastName}, ${member.name} · Documento ${member.documentNumber}`;
+}
+
+export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [memberId, setMemberId] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedMember, setSelectedMember] =
+    useState<InvoiceMemberSearchResult | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [createdInvoice, setCreatedInvoice] =
     useState<CreateInvoiceData | null>(null);
+  const [createdMemberNumber, setCreatedMemberNumber] = useState<string | null>(
+    null,
+  );
   const [isPending, startTransition] = useTransition();
+
+  useResetFormStateOnNavigation(() => {
+    setFieldErrors({});
+    setFormError(null);
+  });
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(
+      () => setDebouncedSearch(memberSearch.trim()),
+      SEARCH_DEBOUNCE_MS,
+    );
+
+    return () => window.clearTimeout(timeoutId);
+  }, [memberSearch]);
+
+  const searchTerm = selectedMember ? "" : debouncedSearch.trim().toLowerCase();
+  const isDebouncing =
+    !selectedMember &&
+    memberSearch.trim().toLowerCase() !== debouncedSearch.trim().toLowerCase();
+  const memberSearchQuery = useInvoiceMemberSearch(viewerId, searchTerm);
 
   function clearFieldError(field: string) {
     setFieldErrors((current) => {
@@ -57,14 +94,21 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
     setFormError(null);
   }
 
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    setSelectedFile(event.currentTarget.files?.[0] ?? null);
+    clearFieldError("file");
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
     setFormError(null);
     setCreatedInvoice(null);
+    setCreatedMemberNumber(null);
 
     const formData = new FormData(event.currentTarget);
-    formData.set("memberId", memberId);
+    formData.set("memberId", selectedMember?.memberId ?? "");
+    const submittedMember = selectedMember;
 
     startTransition(async () => {
       try {
@@ -84,8 +128,13 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
         }
 
         setCreatedInvoice(result.data);
-        setMemberId("");
+        setCreatedMemberNumber(submittedMember?.memberNumber ?? null);
+        setSelectedMember(null);
+        setMemberSearch("");
+        setDebouncedSearch("");
+        setSelectedFile(null);
         formRef.current?.reset();
+        toast.success("La factura se cargó correctamente.");
       } catch (error) {
         console.error("CreateInvoiceForm request failed", {
           errorName: error instanceof Error ? error.name : "UnknownError",
@@ -100,9 +149,7 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
   const periodError = fieldErrors.period?.[0];
   const fileError = fieldErrors.file?.[0];
   const displayedFormError = formError ?? fieldErrors._form?.[0];
-  const createdMember = createdInvoice
-    ? members.find((member) => member.id === createdInvoice.memberId)
-    : undefined;
+  const canSearchMembers = searchTerm.length >= 2;
 
   return (
     <Card>
@@ -110,8 +157,6 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
         <CardTitle>Datos de la factura</CardTitle>
         <CardDescription>
           Selecciona un socio, indica el número y el período, y adjunta el PDF.
-          El acceso del socio al portal sigue dependiendo de que su membresía
-          esté activa.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -135,48 +180,126 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
                 <AlertDescription>
                   Factura {createdInvoice.invoiceNumber} del período{" "}
                   {createdInvoice.period.slice(0, 7)} asociada al socio{" "}
-                  {createdMember?.member_number ?? createdInvoice.memberId}.
+                  {createdMemberNumber ?? createdInvoice.memberId}.
                 </AlertDescription>
               </Alert>
             )}
 
-            <Field
-              data-invalid={Boolean(memberError)}
-              className="max-w-2xl"
-            >
+            <Field data-invalid={Boolean(memberError)} className="max-w-2xl">
               <FieldLabel htmlFor="create-invoice-member">
-                Socio
+                Buscar socio
               </FieldLabel>
-              <Select
-                value={memberId || null}
-                onValueChange={(value) => {
-                  setMemberId(typeof value === "string" ? value : "");
+              <Input
+                id="create-invoice-member"
+                type="search"
+                autoComplete="off"
+                maxLength={100}
+                placeholder="Número, apellido, nombre o documento"
+                value={
+                  selectedMember ? getMemberLabel(selectedMember) : memberSearch
+                }
+                disabled={isPending}
+                aria-invalid={Boolean(memberError)}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (selectedMember) setDebouncedSearch("");
+                  setSelectedMember(null);
+                  setMemberSearch(value);
                   clearFieldError("memberId");
                 }}
-                disabled={isPending}
-              >
-                <SelectTrigger
-                  id="create-invoice-member"
-                  aria-invalid={Boolean(memberError)}
-                  className="w-full"
-                >
-                  <SelectValue placeholder="Selecciona un socio" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {members.map((member) => (
-                      <SelectItem key={member.id} value={member.id}>
-                        Socio {member.member_number}
-                        {!member.is_active && " (inactivo)"}
-                      </SelectItem>
+              />
+              {selectedMember && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="secondary">
+                    {selectedMember.isActive
+                      ? "Socio activo"
+                      : "Socio inactivo"}
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    Socio seleccionado
+                  </span>
+                </div>
+              )}
+              {!selectedMember &&
+                isDebouncing &&
+                memberSearch.trim().length >= 2 && (
+                  <div
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                    role="status"
+                  >
+                    <Spinner />
+                    Buscando socios...
+                  </div>
+                )}
+              {!selectedMember &&
+                !isDebouncing &&
+                memberSearchQuery.isFetching && (
+                  <div
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                    role="status"
+                  >
+                    <Spinner />
+                    Buscando socios...
+                  </div>
+                )}
+              {!selectedMember &&
+                !isDebouncing &&
+                canSearchMembers &&
+                memberSearchQuery.isError && (
+                  <Alert variant="destructive">
+                    <AlertTitle>No se pudo buscar socios</AlertTitle>
+                    <AlertDescription>
+                      {memberSearchQuery.error.message}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              {!selectedMember &&
+                !isDebouncing &&
+                !memberSearchQuery.isFetching &&
+                canSearchMembers &&
+                memberSearchQuery.data?.length === 0 && (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    No se encontraron socios con esos datos.
+                  </p>
+                )}
+              {!selectedMember &&
+                !isDebouncing &&
+                !memberSearchQuery.isFetching &&
+                memberSearchQuery.data &&
+                memberSearchQuery.data.length > 0 && (
+                  <div
+                    className="flex max-h-60 flex-col gap-2 overflow-y-auto rounded-md border p-2"
+                    role="group"
+                    aria-label="Resultados de búsqueda de socios"
+                  >
+                    {memberSearchQuery.data.map((member) => (
+                      <Button
+                        key={member.memberId}
+                        type="button"
+                        variant="outline"
+                        className="h-auto justify-start whitespace-normal text-left"
+                        disabled={isPending}
+                        onClick={() => {
+                          setSelectedMember(member);
+                          setMemberSearch(getMemberLabel(member));
+                          clearFieldError("memberId");
+                        }}
+                      >
+                        <span className="flex min-w-0 flex-col items-start gap-1">
+                          <span>{getMemberLabel(member)}</span>
+                          {!member.isActive && (
+                            <span className="text-xs text-muted-foreground">
+                              Membresía inactiva
+                            </span>
+                          )}
+                        </span>
+                      </Button>
                     ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                  </div>
+                )}
               <FieldDescription>
-                Se pueden registrar facturas para socios activos e inactivos.
-                Los inactivos no acceden al portal mientras mantengan ese
-                estado.
+                Escribe al menos 2 caracteres para buscar por número de socio,
+                apellido, nombre o documento.
               </FieldDescription>
               <FieldError>{memberError}</FieldError>
             </Field>
@@ -200,9 +323,7 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
               </Field>
 
               <Field data-invalid={Boolean(periodError)}>
-                <FieldLabel htmlFor="create-invoice-period">
-                  Período
-                </FieldLabel>
+                <FieldLabel htmlFor="create-invoice-period">Período</FieldLabel>
                 <Input
                   id="create-invoice-period"
                   name="period"
@@ -212,18 +333,15 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
                   aria-invalid={Boolean(periodError)}
                   onChange={() => clearFieldError("period")}
                 />
-                <FieldDescription>
-                  Se acepta cualquier mes, incluso uno futuro.
-                </FieldDescription>
+                <FieldDescription>Se acepta cualquier mes.</FieldDescription>
                 <FieldError>{periodError}</FieldError>
               </Field>
             </FieldGroup>
 
             <Field data-invalid={Boolean(fileError)} className="max-w-2xl">
-              <FieldLabel htmlFor="create-invoice-file">
-                Archivo PDF
-              </FieldLabel>
+              <FieldLabel htmlFor="create-invoice-file">Archivo PDF</FieldLabel>
               <Input
+                ref={fileInputRef}
                 id="create-invoice-file"
                 name="file"
                 type="file"
@@ -231,8 +349,44 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
                 required
                 disabled={isPending}
                 aria-invalid={Boolean(fileError)}
-                onChange={() => clearFieldError("file")}
+                tabIndex={-1}
+                className="sr-only"
+                onChange={handleFileChange}
               />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending}
+                  aria-label={
+                    selectedFile
+                      ? "Cambiar archivo PDF"
+                      : "Seleccionar archivo PDF"
+                  }
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <UploadSimpleIcon data-icon="inline-start" />
+                  {selectedFile ? "Cambiar PDF" : "Seleccionar PDF"}
+                </Button>
+                {selectedFile ? (
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Badge variant="success">
+                      <CheckCircleIcon data-icon="inline-start" />
+                      PDF cargado
+                    </Badge>
+                    <span
+                      className="max-w-full truncate text-sm text-muted-foreground"
+                      title={selectedFile.name}
+                    >
+                      {selectedFile.name}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-sm text-muted-foreground">
+                    Ningún PDF seleccionado
+                  </span>
+                )}
+              </div>
               <FieldDescription>
                 PDF de hasta 10 MiB. El archivo se guarda en almacenamiento
                 privado.
@@ -243,11 +397,7 @@ export function CreateInvoiceForm({ members }: CreateInvoiceFormProps) {
         </form>
       </CardContent>
       <CardFooter className="justify-end">
-        <Button
-          type="submit"
-          form="create-invoice-form"
-          disabled={isPending || members.length === 0}
-        >
+        <Button type="submit" form="create-invoice-form" disabled={isPending}>
           {isPending ? (
             <>
               <Spinner data-icon="inline-start" />

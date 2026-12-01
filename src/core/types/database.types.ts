@@ -309,6 +309,17 @@ export type Database = {
         }
         Returns: string
       }
+      search_invoice_members: {
+        Args: { p_search: string }
+        Returns: {
+          document_number: string
+          is_active: boolean
+          last_name: string
+          member_id: string
+          member_number: string
+          name: string
+        }[]
+      }
       set_role_permissions: {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: undefined

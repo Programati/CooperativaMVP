@@ -65,6 +65,7 @@ import {
 } from "@/components/ui/table";
 import type { ListUsersInput } from "@/core/schemas/users/listUsers.schema";
 import type { UserListItem } from "@/core/types/users/listUsers.types";
+import { buildUserDetailHref } from "@/features/admin/users/navigation";
 import {
   adminUserQueryKeys,
   useAdminUserDetail,
@@ -77,6 +78,7 @@ type UsersListProps = {
   filters: ListUsersInput;
   roleFilter: "all" | "admin" | "member";
   statusFilter: "all" | "pending" | "active" | "inactive";
+  returnTo: string;
 };
 
 const STATUS_LABELS: Record<UserListItem["status"], string> = {
@@ -86,7 +88,7 @@ const STATUS_LABELS: Record<UserListItem["status"], string> = {
 };
 
 function displayName(user: UserListItem) {
-  return `${user.name} ${user.lastName}`;
+  return `${user.lastName} ${user.name}`;
 }
 
 function StatusBadge({ status }: { status: UserListItem["status"] }) {
@@ -106,6 +108,7 @@ export function UsersList({
   filters,
   roleFilter,
   statusFilter,
+  returnTo,
 }: UsersListProps) {
   const [selectedUser, setSelectedUser] = useState<UserListItem | null>(null);
   const usersQuery = useAdminUsers(viewerId, filters);
@@ -176,8 +179,7 @@ export function UsersList({
                 </TableCaption>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Nombre</TableHead>
-                    <TableHead>Correo electrónico</TableHead>
+                    <TableHead>Apellido y nombre</TableHead>
                     <TableHead>Roles</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Acciones</TableHead>
@@ -189,6 +191,7 @@ export function UsersList({
                       key={user.id}
                       user={user}
                       viewerId={viewerId}
+                      returnTo={returnTo}
                       onViewDetail={() => setSelectedUser(user)}
                     />
                   ))}
@@ -203,6 +206,7 @@ export function UsersList({
           user={selectedUser}
           viewerId={viewerId}
           canReadMember={canReadMember}
+          returnTo={returnTo}
           onOpenChange={(open) => {
             if (!open) setSelectedUser(null);
           }}
@@ -217,12 +221,14 @@ function UserDetailDialog({
   user,
   viewerId,
   canReadMember,
+  returnTo,
   onOpenChange,
 }: {
   open: boolean;
   user: UserListItem | null;
   viewerId: string;
   canReadMember: boolean;
+  returnTo: string;
   onOpenChange: (open: boolean) => void;
 }) {
   const userDetailQuery = useAdminUserDetail(
@@ -327,7 +333,7 @@ function UserDetailDialog({
             <AlertDialogAction
               nativeButton={false}
               onClick={() => onOpenChange(false)}
-              render={<Link href={`/admin/users/${user.id}`} />}
+              render={<Link href={buildUserDetailHref(user.id, returnTo)} />}
             >
               Editar usuario
             </AlertDialogAction>
@@ -451,10 +457,12 @@ function ApplyFiltersButton() {
 function UserRow({
   user,
   viewerId,
+  returnTo,
   onViewDetail,
 }: {
   user: UserListItem;
   viewerId: string;
+  returnTo: string;
   onViewDetail: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -512,7 +520,6 @@ function UserRow({
     <>
       <TableRow>
         <TableCell className="font-medium">{displayName(user)}</TableCell>
-        <TableCell>{user.email}</TableCell>
         <TableCell>
           <div className="flex flex-wrap gap-1">
             {user.roles.length > 0 ? (
@@ -545,7 +552,7 @@ function UserRow({
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link href={`/admin/users/${user.id}`} />}
+              render={<Link href={buildUserDetailHref(user.id, returnTo)} />}
               aria-label={`Editar ${displayName(user)}`}
             >
               <PencilSimpleIcon data-icon="inline-start" weight="regular" />

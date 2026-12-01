@@ -1,12 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  useLayoutEffect,
-  useState,
-  useTransition,
-  type SubmitEvent,
-} from "react";
+import { useState, useTransition, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,6 +29,7 @@ import {
   type SignInInput,
 } from "@/core/schemas/auth/auth.schema";
 import type { FieldErrors } from "@/core/types/action-result";
+import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
 
 export function LoginForm() {
   const router = useRouter();
@@ -45,14 +41,12 @@ export function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  useLayoutEffect(() => {
-    return () => {
-      setFieldErrors({});
-      setFormError(null);
-      setPassword("");
-      setIsPasswordVisible(false);
-    };
-  }, []);
+  useResetFormStateOnNavigation(() => {
+    setFieldErrors({});
+    setFormError(null);
+    setPassword("");
+    setIsPasswordVisible(false);
+  });
 
   function updateField(field: keyof SignInInput, value: string) {
     if (field === "email") {

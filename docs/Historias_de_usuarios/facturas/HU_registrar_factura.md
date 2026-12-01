@@ -14,13 +14,15 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 2. Dado un usuario autenticado sin `invoices.manage`, cuando intenta registrar una factura,
    entonces recibe `FORBIDDEN` y no se realizan cambios.
 3. Dado un administrador autorizado, cuando abre **Administración → Facturas → Registrar factura**,
-   entonces puede seleccionar un socio, ingresar el número y período de factura y adjuntar un PDF.
+   entonces puede buscar y seleccionar un socio por número, apellido, nombre o documento, ingresar
+   el número y período de factura y adjuntar un PDF.
 4. Cuando se envían los datos, entonces se valida que el socio exista (activo o inactivo), el número
    tenga entre 1 y 50 caracteres después de quitar espacios externos, el período sea cualquier mes
    válido y el archivo sea un PDF de hasta 10 MiB.
 5. Cuando la factura se registra correctamente, entonces se guarda una fila vinculada al socio y el
    archivo queda en el bucket privado `invoices`; la ruta guardada en `invoices.file_path` coincide
-   con el nombre del objeto en Storage.
+   con el nombre del objeto en Storage, y la interfaz confirma la carga mostrando el resumen de la
+   factura y una notificación de éxito.
 6. Dado que ya existe una factura con el mismo número o para el mismo socio y período, cuando se
    intenta registrar otra, entonces se devuelve `CONFLICT` y se elimina el PDF recién subido; si la
    eliminación falla, se informa un error interno y se registra la ruta para conciliación.
@@ -33,6 +35,11 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
    error para su conciliación y no se informa éxito.
 9. Cuando una validación de campo falla, entonces la interfaz muestra el error junto al campo
    correspondiente; los errores generales se muestran en el formulario.
+10. Al escribir en la búsqueda de socios, si hay resultados vigentes para el mismo usuario y término
+    en TanStack Query, entonces se muestran desde caché; si no, se consulta solo una búsqueda
+    limitada de socios autorizada, sin cargar la lista completa al abrir la página.
+11. Cuando se selecciona un PDF, entonces la interfaz muestra claramente su nombre y un indicador
+    verde de archivo cargado.
 
 ## Fuera de alcance
 
@@ -45,15 +52,18 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 - **Permiso previsto:** `invoices.manage`, validado en la Server Action y aplicado por RLS.
 - **Implementado relacionado:** el modelo `invoices`, sus restricciones, auditoría, bucket privado
   `invoices` y políticas RLS; el portal del socio ya lista facturas y genera descargas autorizadas.
-- **Implementado:** formulario, Server Action protegida por permiso, validación del archivo PDF,
-  persistencia privada y compensación de Storage ante fallas confirmadas de base de datos.
-- **Pendiente:** listado administrativo y prueba de extremo a extremo con Supabase.
+- **Implementado:** búsqueda cacheada y protegida de socios, formulario, Server Action, validación
+  del archivo PDF, persistencia privada y compensación de Storage ante fallas confirmadas de base
+  de datos.
+- **Pendiente:** aplicar la migración de búsqueda en Supabase, listado administrativo y prueba de
+  extremo a extremo.
 - **Reglas acordadas:** se permiten facturas para socios activos e inactivos y cualquier mes válido,
   incluidos períodos futuros.
 
 ## Referencias
 
 - Contrato: [`Contrato_createInvoice.md`](../../Contratos/invoices/Contrato_createInvoice.md).
+- Búsqueda de socios: [`Contrato_searchInvoiceMembers.md`](../../Contratos/invoices/Contrato_searchInvoiceMembers.md).
 - Esquema y restricciones: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
 - Políticas de acceso y bucket: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
@@ -64,4 +74,4 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–9      | `pnpm exec eslint`, `pnpm exec next typegen` y `pnpm build`; falta prueba con Supabase | Parcial | 2026-11-30 |
+| 1–11     | `pnpm exec eslint`, `pnpm exec next typegen`, `pnpm exec tsc --noEmit` y `pnpm build`; falta prueba con Supabase | Parcial | 2026-11-30 |
