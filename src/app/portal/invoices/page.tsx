@@ -13,10 +13,6 @@ import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
 import { MemberInvoicesList } from "@/features/member/components/member-invoices-list";
 import { ROLE_HOME } from "@/core/types/auth/signIn.types";
 
-type MemberInvoicesPageProps = {
-  searchParams: Promise<{ download?: string | string[] }>;
-};
-
 function MemberInvoicesFallback() {
   return (
     <Card>
@@ -33,9 +29,7 @@ function MemberInvoicesFallback() {
   );
 }
 
-export default function MemberInvoicesPage({
-  searchParams,
-}: MemberInvoicesPageProps) {
+export default function MemberInvoicesPage() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-col gap-2">
@@ -49,15 +43,13 @@ export default function MemberInvoicesPage({
       </header>
 
       <Suspense fallback={<MemberInvoicesFallback />}>
-        <MemberInvoicesContent searchParams={searchParams} />
+        <MemberInvoicesContent />
       </Suspense>
     </div>
   );
 }
 
-async function MemberInvoicesContent({
-  searchParams,
-}: MemberInvoicesPageProps) {
+async function MemberInvoicesContent() {
   const currentUserResult = await getCurrentUser();
 
   if (!currentUserResult.ok) {
@@ -70,13 +62,5 @@ async function MemberInvoicesContent({
   if (user.mustChangePassword) redirect("/cambiar-contrasena");
   if (user.role !== "member") redirect(ROLE_HOME[user.role]);
 
-  const { download } = await searchParams;
-  const downloadStatus = Array.isArray(download) ? download[0] : download;
-
-  return (
-    <MemberInvoicesList
-      viewerId={user.id}
-      downloadStatus={downloadStatus}
-    />
-  );
+  return <MemberInvoicesList viewerId={user.id} />;
 }

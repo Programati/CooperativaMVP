@@ -36,6 +36,15 @@ son la autoridad final ante solicitudes simultáneas.
 | Consultar factura por número exacto | `getAdminInvoiceByNumberAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md) |
 | Descargar factura administrativa | `getAdminInvoiceDownloadUrlAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#descarga) |
 | Eliminar factura y PDF | `deleteInvoiceAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#eliminación) |
+| Descargar factura del socio | `downloadMemberInvoiceAction` | Sesión y RLS de la membresía | Este contrato, sección [Descarga del socio](#descarga-del-socio) |
+
+## Descarga del socio
+
+`downloadMemberInvoiceAction(invoiceId)` valida la sesión y consulta la factura con el cliente
+autenticado, por lo que RLS limita el acceso a la membresía correspondiente. Devuelve una URL
+firmada de 60 segundos en lugar de redirigir la navegación de Next.js al archivo. El navegador
+inicia la descarga directamente desde el cliente; así la transición de la página no queda pendiente
+después de descargar un PDF. Los errores se muestran junto al botón de la factura.
 
 ## Referencias
 

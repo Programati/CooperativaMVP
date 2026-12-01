@@ -237,7 +237,7 @@ sequenceDiagram
 - Búsqueda protegida de socios: [`search_invoice_members`](../../../supabase/migrations/20261130000000_search_invoice_members.sql).
 - RLS y bucket privado: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
-- Consulta y descarga del socio: [`getMemberInvoices`](../../../src/core/services/member/getMemberInvoices.service.ts) y [`downloadMemberInvoiceAction`](../../../src/actions/invoices/downloadMemberInvoice.action.ts).
+- Consulta y descarga del socio: [`getMemberInvoices`](../../../src/core/services/member/getMemberInvoices.service.ts) y [`downloadMemberInvoiceAction`](../../../src/actions/invoices/downloadMemberInvoice.action.ts), que devuelve un enlace firmado y no redirige la transición de Next.js.
 
 ## Estado
 

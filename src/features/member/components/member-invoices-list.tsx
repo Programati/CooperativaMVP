@@ -2,7 +2,6 @@
 
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr";
 
-import { downloadMemberInvoiceAction } from "@/actions/invoices/downloadMemberInvoice.action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
@@ -25,7 +24,6 @@ import { useMemberInvoices } from "@/features/member/queries";
 
 type MemberInvoicesListProps = {
   viewerId: string;
-  downloadStatus?: string;
 };
 
 function formatPeriod(period: string) {
@@ -45,25 +43,11 @@ function formatAmount(amount: number | null) {
   }).format(amount);
 }
 
-export function MemberInvoicesList({
-  viewerId,
-  downloadStatus,
-}: MemberInvoicesListProps) {
+export function MemberInvoicesList({ viewerId }: MemberInvoicesListProps) {
   const invoicesQuery = useMemberInvoices(viewerId);
 
   return (
     <>
-      {downloadStatus && (
-        <p
-          role="alert"
-          className="border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-        >
-          {downloadStatus === "unavailable"
-            ? "No se encontró esa factura o no tienes acceso a ella."
-            : "No se pudo preparar la descarga. Inténtalo nuevamente."}
-        </p>
-      )}
-
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -136,14 +120,7 @@ export function MemberInvoicesList({
                       {formatAmount(invoice.amount)}
                     </TableCell>
                     <TableCell className="px-3 py-4 text-right">
-                      <form action={downloadMemberInvoiceAction}>
-                        <input
-                          type="hidden"
-                          name="invoiceId"
-                          value={invoice.id}
-                        />
-                        <MemberInvoiceDownloadButton />
-                      </form>
+                      <MemberInvoiceDownloadButton invoiceId={invoice.id} />
                     </TableCell>
                   </TableRow>
                 ))}
