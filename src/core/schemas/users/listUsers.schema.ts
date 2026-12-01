@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 export const listUsersSchema = z.object({
-  search: z.string().trim().max(100).optional(),
+  search: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((value) => value || undefined),
   roleCode: z.preprocess(
     (value) => (value === "all" || value === "" ? undefined : value),
     z.enum(["admin", "member"]).optional(),

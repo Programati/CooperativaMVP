@@ -1,24 +1,3 @@
-export const MEMBER_ACTIONS = {
-  list: {
-    href: "/admin/members",
-    label: "Consultar socios",
-    description:
-      "Aquí iría el listado con búsqueda por número de socio, documento y estado, además del acceso a la ficha de cada socio.",
-  },
-  edit: {
-    href: "/admin/members/edit",
-    label: "Editar socio",
-    description:
-      "Aquí iría la edición de los datos del perfil y de afiliación, como nombre, teléfono, número de socio y documento.",
-  },
-  status: {
-    href: "/admin/members/status",
-    label: "Cambiar estado",
-    description:
-      "Aquí iría la activación o desactivación de la membresía y, cuando corresponda, del acceso del perfil. La base de datos no permite borrar socios físicamente.",
-  },
-} as const;
-
 export const USER_ACTIONS = {
   list: {
     href: "/admin/users",
@@ -45,7 +24,7 @@ export const INVOICE_ACTIONS = {
     href: "/admin/invoices/create",
     label: "Registrar factura",
     description:
-      "Aquí iría la selección del socio, número y período de factura, junto con la carga de un PDF privado de hasta 10 MB.",
+      "Asocia un socio, número y período a la factura y carga su PDF privado de hasta 10 MiB.",
   },
   edit: {
     href: "/admin/invoices/edit",
@@ -69,11 +48,6 @@ export const INVOICE_ACTIONS = {
 } as const;
 
 export const ADMIN_SECTIONS = [
-  {
-    label: "Socios",
-    description: "Consulta, edición y cambio de estado de los socios.",
-    actions: Object.values(MEMBER_ACTIONS),
-  },
   {
     label: "Usuarios",
     description: "Consulta y administra cuentas de usuarios.",

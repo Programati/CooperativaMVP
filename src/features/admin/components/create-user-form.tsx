@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type SubmitEvent } from "react";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   UserCircleIcon,
   UserPlusIcon,
@@ -38,6 +39,7 @@ import {
 } from "@/core/schemas/users/createUser.schema";
 import type { FieldErrors } from "@/core/types/action-result";
 import { TemporaryPasswordCard } from "@/features/admin/components/temporary-password-card";
+import { adminUserQueryKeys } from "@/features/admin/users/queries";
 
 type UserRole = CreateUserInput["role"];
 
@@ -66,6 +68,7 @@ export function CreateUserForm() {
 }
 
 function CreateUserFormContent() {
+  const queryClient = useQueryClient();
   const [role, setRole] = useState<UserRole>("admin");
   const [values, setValues] = useState(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -142,6 +145,9 @@ function CreateUserFormContent() {
           return;
         }
 
+        await queryClient.invalidateQueries({
+          queryKey: adminUserQueryKeys.lists(),
+        });
         setCreatedUser({
           email: parsed.data.email,
           temporaryPassword: result.data.temporaryPassword,
@@ -214,7 +220,7 @@ function CreateUserFormContent() {
               >
                 <ToggleGroupItem
                   value="admin"
-                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto"
+                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto cursor-pointer"
                 >
                   <UserCircleIcon data-icon="inline-start" weight="regular" />
                   <span className="flex flex-col items-start gap-0.5 text-left">
@@ -226,7 +232,7 @@ function CreateUserFormContent() {
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="member"
-                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto"
+                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto cursor-pointer"
                 >
                   <UsersThreeIcon data-icon="inline-start" weight="regular" />
                   <span className="flex flex-col items-start gap-0.5 text-left">

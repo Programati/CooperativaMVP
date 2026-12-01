@@ -12,7 +12,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { listUsersSchema } from "@/core/schemas/users/listUsers.schema";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
-import { listUsers } from "@/core/services/users/listUsers.service";
 import { createClient } from "@/lib/supabase/server";
 import { UsersList } from "@/features/admin/components/users-list";
 
@@ -110,8 +109,10 @@ async function UsersPageContent({ searchParams }: UsersPageProps) {
   }
 
   const supabase = await createClient();
-  const { data: canManageUsers, error: permissionError } =
-    await supabase.rpc("has_permission", { p_code: "users.manage" });
+  const { data: permissions, error: permissionError } = await supabase.rpc(
+    "has_permissions",
+    { p_codes: ["users.manage", "members.manage"] },
+  );
 
   if (permissionError) {
     return (
@@ -122,7 +123,9 @@ async function UsersPageContent({ searchParams }: UsersPageProps) {
     );
   }
 
+  const canManageUsers = permissions?.includes("users.manage") ?? false;
   if (!canManageUsers) redirect("/");
+  const canReadMember = permissions?.includes("members.manage") ?? false;
 
   const params = await searchParams;
   const parsedFilters = listUsersSchema.safeParse({
@@ -140,20 +143,10 @@ async function UsersPageContent({ searchParams }: UsersPageProps) {
     );
   }
 
-  const result = await listUsers(parsedFilters.data);
-  if (!result.ok) {
-    return (
-      <UsersPageError
-        title="No se pudo cargar el listado"
-        description="Inténtalo nuevamente más tarde."
-      />
-    );
-  }
-
   return (
     <UsersList
-      key={JSON.stringify(parsedFilters.data)}
-      users={result.data}
+      viewerId={currentUserResult.data.id}
+      canReadMember={canReadMember}
       filters={parsedFilters.data}
       roleFilter={getRoleFilter(params.roleCode)}
       statusFilter={getStatusFilter(params.status)}

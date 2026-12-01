@@ -1,6 +1,9 @@
+"use client";
+
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr";
 
 import { downloadMemberInvoiceAction } from "@/actions/invoices/downloadMemberInvoice.action";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
   CardContent,
@@ -8,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -17,15 +21,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { MemberInvoiceDownloadButton } from "@/features/member/components/member-invoice-download-button";
-
-export type MemberInvoiceItem = {
-  id: string;
-  period: string;
-  invoice_number: string;
-};
+import { useMemberInvoices } from "@/features/member/queries";
 
 type MemberInvoicesListProps = {
-  invoices: MemberInvoiceItem[];
+  viewerId: string;
   downloadStatus?: string;
 };
 
@@ -38,9 +37,11 @@ function formatPeriod(period: string) {
 }
 
 export function MemberInvoicesList({
-  invoices,
+  viewerId,
   downloadStatus,
 }: MemberInvoicesListProps) {
+  const invoicesQuery = useMemberInvoices(viewerId);
+
   return (
     <>
       {downloadStatus && (
@@ -69,7 +70,29 @@ export function MemberInvoicesList({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {invoices.length === 0 ? (
+          {invoicesQuery.isPending ? (
+            <div className="flex flex-col gap-3 py-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : invoicesQuery.isError || !invoicesQuery.data ? (
+            <Alert variant="destructive">
+              <AlertTitle>No se pudieron cargar tus facturas</AlertTitle>
+              <AlertDescription>
+                {invoicesQuery.error?.message ??
+                  "Inténtalo nuevamente más tarde. Si el problema continúa, contacta a la administración."}
+              </AlertDescription>
+            </Alert>
+          ) : !invoicesQuery.data.hasMembership ? (
+            <Alert>
+              <AlertTitle>No encontramos una membresía activa</AlertTitle>
+              <AlertDescription>
+                No es posible consultar facturas para esta cuenta. Contacta a la
+                administración de la cooperativa.
+              </AlertDescription>
+            </Alert>
+          ) : invoicesQuery.data.invoices.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">
               Todavía no hay facturas disponibles para tu cuenta.
             </p>
@@ -89,7 +112,7 @@ export function MemberInvoicesList({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {invoices.map((invoice) => (
+                {invoicesQuery.data.invoices.map((invoice) => (
                   <TableRow key={invoice.id}>
                     <TableCell className="px-3 py-4 capitalize">
                       {formatPeriod(invoice.period)}

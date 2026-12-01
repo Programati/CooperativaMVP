@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   FloppyDiskIcon,
   KeyIcon,
@@ -30,11 +31,18 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { UserDetail } from "@/core/types/users/getUser.types";
+import {
+  adminUserQueryKeys,
+  useAdminUserDetail,
+} from "@/features/admin/users/queries";
 
 type UserDetailPanelProps = {
-  user: UserDetail;
+  viewerId: string;
+  userId: string;
+  canReadMember: boolean;
 };
 
 const STATUS_LABELS: Record<UserDetail["status"], string> = {
@@ -52,8 +60,61 @@ const STATUS_VARIANTS: Record<
   inactive: "outline",
 };
 
-export function UserDetailPanel({ user }: UserDetailPanelProps) {
+export function UserDetailPanel({
+  viewerId,
+  userId,
+  canReadMember,
+}: UserDetailPanelProps) {
+  const userQuery = useAdminUserDetail(
+    viewerId,
+    userId,
+    canReadMember,
+  );
+
+  if (userQuery.isPending) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Detalle de usuario</CardTitle>
+          <CardDescription>Cargando información del usuario...</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (userQuery.isError || !userQuery.data) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>No se pudo cargar el usuario</AlertTitle>
+        <AlertDescription>
+          {userQuery.error?.message ?? "Inténtalo nuevamente más tarde."}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <UserDetailForm
+      key={userQuery.data.id}
+      user={userQuery.data}
+      viewerId={viewerId}
+    />
+  );
+}
+
+function UserDetailForm({
+  user,
+  viewerId,
+}: {
+  user: UserDetail;
+  viewerId: string;
+}) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPendingStatus, startStatusTransition] = useTransition();
   const [isPendingPassword, startPasswordTransition] = useTransition();
   const [isPendingUpdate, startUpdateTransition] = useTransition();
@@ -72,12 +133,6 @@ export function UserDetailPanel({ user }: UserDetailPanelProps) {
   const [documentNumber, setDocumentNumber] = useState(
     user.member?.documentNumber ?? "",
   );
-
-  useEffect(() => {
-    setActionError(null);
-    setFieldErrors({});
-    setTemporaryPassword(null);
-  }, [user.id]);
 
   function handleUpdateSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,6 +164,14 @@ export function UserDetailPanel({ user }: UserDetailPanelProps) {
         return;
       }
 
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: adminUserQueryKeys.lists(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: adminUserQueryKeys.detailsForUser(viewerId, user.id),
+        }),
+      ]);
       toast.success(result.message ?? "Usuario actualizado correctamente.");
     });
   }
@@ -128,6 +191,14 @@ export function UserDetailPanel({ user }: UserDetailPanelProps) {
         return;
       }
 
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: adminUserQueryKeys.lists(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: adminUserQueryKeys.detailsForUser(viewerId, user.id),
+        }),
+      ]);
       toast.success(
         nextStatus === "active"
           ? "Usuario activado correctamente."

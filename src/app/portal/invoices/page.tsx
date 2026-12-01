@@ -12,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
 import { MemberInvoicesList } from "@/features/member/components/member-invoices-list";
 import { ROLE_HOME } from "@/core/types/auth/signIn.types";
-import { createClient } from "@/lib/supabase/server";
 
 type MemberInvoicesPageProps = {
   searchParams: Promise<{ download?: string | string[] }>;
@@ -71,67 +70,12 @@ async function MemberInvoicesContent({
   if (user.mustChangePassword) redirect("/cambiar-contrasena");
   if (user.role !== "member") redirect(ROLE_HOME[user.role]);
 
-  const supabase = await createClient();
-  const { data: member, error: memberError } = await supabase
-    .from("members")
-    .select("id")
-    .eq("profile_id", user.id)
-    .maybeSingle();
-
-  if (memberError) {
-    return (
-      <Card className="mx-auto w-full max-w-5xl">
-        <CardHeader>
-          <CardTitle>No se pudieron cargar tus facturas</CardTitle>
-          <CardDescription>
-            Inténtalo nuevamente más tarde. Si el problema continúa, contacta a
-            la administración.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  if (!member) {
-    return (
-      <Card className="mx-auto w-full max-w-5xl">
-        <CardHeader>
-          <CardTitle>No encontramos una membresía activa</CardTitle>
-          <CardDescription>
-            No es posible consultar facturas para esta cuenta. Contacta a la
-            administración de la cooperativa.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  const { data: invoices, error: invoicesError } = await supabase
-    .from("invoices")
-    .select("id, invoice_number, period")
-    .eq("member_id", member.id)
-    .order("period", { ascending: false });
-
-  if (invoicesError) {
-    return (
-      <Card className="mx-auto w-full max-w-5xl">
-        <CardHeader>
-          <CardTitle>No se pudieron cargar tus facturas</CardTitle>
-          <CardDescription>
-            Inténtalo nuevamente más tarde. Si el problema continúa, contacta a
-            la administración.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
   const { download } = await searchParams;
   const downloadStatus = Array.isArray(download) ? download[0] : download;
 
   return (
     <MemberInvoicesList
-      invoices={invoices}
+      viewerId={user.id}
       downloadStatus={downloadStatus}
     />
   );

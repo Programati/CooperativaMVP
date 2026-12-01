@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { SignOutIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
@@ -10,6 +11,7 @@ import { signOutAction } from "@/actions/auth/logout.action";
 
 export function LogoutButton({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
 
   function handleClick() {
@@ -21,6 +23,7 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
         return;
       }
 
+      queryClient.clear();
       router.replace("/login");
       router.refresh();
     });

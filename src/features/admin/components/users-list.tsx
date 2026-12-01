@@ -13,9 +13,9 @@ import {
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { changeUserStatusAction } from "@/actions/users/changeUserStatus.action";
-import { getUserAction } from "@/actions/users/getUser.action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -46,7 +46,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { UserDetail } from "@/core/types/users/getUser.types";
 import {
   Select,
   SelectContent,
@@ -66,9 +65,15 @@ import {
 } from "@/components/ui/table";
 import type { ListUsersInput } from "@/core/schemas/users/listUsers.schema";
 import type { UserListItem } from "@/core/types/users/listUsers.types";
+import {
+  adminUserQueryKeys,
+  useAdminUserDetail,
+  useAdminUsers,
+} from "@/features/admin/users/queries";
 
 type UsersListProps = {
-  users: UserListItem[];
+  viewerId: string;
+  canReadMember: boolean;
   filters: ListUsersInput;
   roleFilter: "all" | "admin" | "member";
   statusFilter: "all" | "pending" | "active" | "inactive";
@@ -96,11 +101,16 @@ function StatusBadge({ status }: { status: UserListItem["status"] }) {
 }
 
 export function UsersList({
-  users,
+  viewerId,
+  canReadMember,
   filters,
   roleFilter,
   statusFilter,
 }: UsersListProps) {
+  const [selectedUser, setSelectedUser] = useState<UserListItem | null>(null);
+  const usersQuery = useAdminUsers(viewerId, filters);
+  const users = usersQuery.data;
+
   return (
     <Card>
       <CardHeader>
@@ -108,12 +118,23 @@ export function UsersList({
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <UsersFilters
+          key={JSON.stringify(filters)}
           filters={filters}
           roleFilter={roleFilter}
           statusFilter={statusFilter}
         />
 
-        {users.length === 0 ? (
+        {usersQuery.isPending ? (
+          <div className="flex flex-col gap-3" aria-label="Cargando usuarios">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-72 w-full" />
+          </div>
+        ) : usersQuery.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>No se pudo cargar el listado</AlertTitle>
+            <AlertDescription>{usersQuery.error.message}</AlertDescription>
+          </Alert>
+        ) : users?.length === 0 ? (
           <Empty className="min-h-56 border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -136,8 +157,17 @@ export function UsersList({
           </Empty>
         ) : (
           <>
+            {usersQuery.isPlaceholderData && (
+              <p
+                className="flex items-center gap-2 text-sm text-muted-foreground"
+                role="status"
+              >
+                <Spinner data-icon="inline-start" />
+                Actualizando resultados...
+              </p>
+            )}
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {users.length} {users.length === 1 ? "usuario" : "usuarios"}
+              {users?.length} {users?.length === 1 ? "usuario" : "usuarios"}
             </p>
             <div className="overflow-hidden border">
               <Table>
@@ -154,16 +184,157 @@ export function UsersList({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users.map((user) => (
-                    <UserRow key={user.id} user={user} />
+                  {users?.map((user) => (
+                    <UserRow
+                      key={user.id}
+                      user={user}
+                      viewerId={viewerId}
+                      onViewDetail={() => setSelectedUser(user)}
+                    />
                   ))}
                 </TableBody>
               </Table>
             </div>
           </>
         )}
+
+        <UserDetailDialog
+          open={selectedUser !== null}
+          user={selectedUser}
+          viewerId={viewerId}
+          canReadMember={canReadMember}
+          onOpenChange={(open) => {
+            if (!open) setSelectedUser(null);
+          }}
+        />
       </CardContent>
     </Card>
+  );
+}
+
+function UserDetailDialog({
+  open,
+  user,
+  viewerId,
+  canReadMember,
+  onOpenChange,
+}: {
+  open: boolean;
+  user: UserListItem | null;
+  viewerId: string;
+  canReadMember: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const userDetailQuery = useAdminUserDetail(
+    viewerId,
+    user?.id ?? "",
+    canReadMember,
+    open && user !== null,
+  );
+  const userDetail = userDetailQuery.data;
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Detalle de usuario</AlertDialogTitle>
+          <AlertDialogDescription>
+            Información completa de la cuenta seleccionada.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        {userDetailQuery.isPending ? (
+          <div className="flex flex-col gap-3 py-2">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-5 w-full" />
+            <Skeleton className="h-5 w-1/2" />
+          </div>
+        ) : userDetailQuery.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>No se pudo cargar el detalle</AlertTitle>
+            <AlertDescription>{userDetailQuery.error.message}</AlertDescription>
+          </Alert>
+        ) : userDetail ? (
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Nombre completo
+                </dt>
+                <dd>
+                  {userDetail.name} {userDetail.lastName}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Correo electrónico
+                </dt>
+                <dd className="break-all">{userDetail.email}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Teléfono
+                </dt>
+                <dd>{userDetail.phone || "No registrado"}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Estado
+                </dt>
+                <dd>
+                  <StatusBadge status={userDetail.status} />
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  Roles
+                </dt>
+                <dd className="flex flex-wrap gap-1.5">
+                  {userDetail.roles.length > 0 ? (
+                    userDetail.roles.map((role) => (
+                      <Badge key={role.code} variant="secondary">
+                        {role.name}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-muted-foreground">
+                      Sin roles asignados
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {userDetail.member ? (
+                <>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      Número de socio
+                    </dt>
+                    <dd>{userDetail.member.memberNumber}</dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      Documento
+                    </dt>
+                    <dd>{userDetail.member.documentNumber}</dd>
+                  </div>
+                </>
+              ) : null}
+          </dl>
+        ) : null}
+
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cerrar</AlertDialogCancel>
+          {user ? (
+            <AlertDialogAction
+              nativeButton={false}
+              onClick={() => onOpenChange(false)}
+              render={<Link href={`/admin/users/${user.id}`} />}
+            >
+              Editar usuario
+            </AlertDialogAction>
+          ) : null}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -277,27 +448,20 @@ function ApplyFiltersButton() {
   );
 }
 
-function UserRow({ user }: { user: UserListItem }) {
+function UserRow({
+  user,
+  viewerId,
+  onViewDetail,
+}: {
+  user: UserListItem;
+  viewerId: string;
+  onViewDetail: () => void;
+}) {
+  const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
-  const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [userDetail, setUserDetail] = useState<UserDetail | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  async function handleOpenDetail() {
-    setIsDetailOpen(true);
-    setDetailError(null);
-    setDetailLoading(true);
-    const result = await getUserAction({ userId: user.id });
-    setDetailLoading(false);
-    if (!result.ok) {
-      setDetailError(result.error.message);
-      return;
-    }
-    setUserDetail(result.data);
-  }
   const targetStatus =
     user.status === "active" ? "inactive" : user.status === "inactive" ? "active" : null;
   const confirmationTitle =
@@ -324,6 +488,14 @@ function UserRow({ user }: { user: UserListItem }) {
           return;
         }
 
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: adminUserQueryKeys.lists(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: adminUserQueryKeys.detailsForUser(viewerId, user.id),
+          }),
+        ]);
         toast.success(result.message);
         setActionError(null);
         setIsConfirmationOpen(false);
@@ -363,7 +535,7 @@ function UserRow({ user }: { user: UserListItem }) {
               type="button"
               variant="outline"
               size="sm"
-              onClick={handleOpenDetail}
+              onClick={onViewDetail}
               aria-label={`Ver detalle de ${displayName(user)}`}
             >
               <EyeIcon data-icon="inline-start" weight="regular" />
@@ -487,110 +659,6 @@ function UserRow({ user }: { user: UserListItem }) {
         </AlertDialog>
       )}
 
-      <AlertDialog
-        open={isDetailOpen}
-        onOpenChange={(open) => {
-          setIsDetailOpen(open);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Detalle de usuario</AlertDialogTitle>
-            <AlertDialogDescription>
-              Información completa de la cuenta seleccionada.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {detailLoading ? (
-            <div className="flex flex-col gap-3 py-2">
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-5 w-full" />
-              <Skeleton className="h-5 w-1/2" />
-            </div>
-          ) : detailError ? (
-            <Alert variant="destructive">
-              <AlertTitle>No se pudo cargar el detalle</AlertTitle>
-              <AlertDescription>{detailError}</AlertDescription>
-            </Alert>
-          ) : userDetail ? (
-            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  Nombre completo
-                </dt>
-                <dd>
-                  {userDetail.name} {userDetail.lastName}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  Correo electrónico
-                </dt>
-                <dd className="break-all">{userDetail.email}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  Teléfono
-                </dt>
-                <dd>{userDetail.phone || "No registrado"}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  Estado
-                </dt>
-                <dd>
-                  <StatusBadge status={userDetail.status} />
-                </dd>
-              </div>
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  Roles
-                </dt>
-                <dd className="flex flex-wrap gap-1.5">
-                  {userDetail.roles.length > 0 ? (
-                    userDetail.roles.map((role) => (
-                      <Badge key={role.code} variant="secondary">
-                        {role.name}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-muted-foreground">
-                      Sin roles asignados
-                    </span>
-                  )}
-                </dd>
-              </div>
-              {userDetail.member ? (
-                <>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Número de socio
-                    </dt>
-                    <dd>{userDetail.member.memberNumber}</dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      Documento
-                    </dt>
-                    <dd>{userDetail.member.documentNumber}</dd>
-                  </div>
-                </>
-              ) : null}
-            </dl>
-          ) : null}
-
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cerrar</AlertDialogCancel>
-            <AlertDialogAction
-              nativeButton={false}
-              onClick={() => setIsDetailOpen(false)}
-              render={<Link href={`/admin/users/${user.id}`} />}
-            >
-              Editar usuario
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

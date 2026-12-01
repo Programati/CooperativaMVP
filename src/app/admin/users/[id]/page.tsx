@@ -15,7 +15,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { getUserSchema } from "@/core/schemas/users/getUser.schema";
 import { getCurrentUser } from "@/core/services/auth/getCurrentUser.service";
-import { getUser } from "@/core/services/users/getUser.service";
 import { UserDetailPanel } from "@/features/admin/components/user-detail-panel";
 import { createClient } from "@/lib/supabase/server";
 
@@ -123,6 +122,7 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
   if (!canManageUsers) {
     redirect("/");
   }
+  const canReadMember = permissions?.includes("members.manage") ?? false;
 
   const { id } = await params;
   const parsed = getUserSchema.safeParse({ userId: id });
@@ -135,26 +135,11 @@ async function UserDetailContent({ params }: UserDetailPageProps) {
     );
   }
 
-  const canReadMember = permissions?.includes("members.manage") ?? false;
-
-  const result = await getUser(
-    supabase,
-    parsed.data.userId,
-    canReadMember,
+  return (
+    <UserDetailPanel
+      viewerId={currentUserResult.data.id}
+      userId={parsed.data.userId}
+      canReadMember={canReadMember}
+    />
   );
-
-  if (!result.ok) {
-    return (
-      <UserDetailError
-        title={
-          result.error.code === "NOT_FOUND"
-            ? "Usuario no encontrado"
-            : "No se pudo cargar el usuario"
-        }
-        description={result.error.message}
-      />
-    );
-  }
-
-  return <UserDetailPanel user={result.data} />;
 }

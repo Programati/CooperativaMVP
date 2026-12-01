@@ -23,13 +23,13 @@ export function AdminDashboard() {
           Panel de control
         </h1>
         <p className="text-sm text-muted-foreground">
-          Selecciona una operación para gestionar usuarios, socios o facturas.
+          Selecciona una operación para gestionar usuarios o facturas.
         </p>
       </header>
 
       <section
         aria-label="Operaciones administrativas"
-        className="grid gap-4 xl:grid-cols-3"
+        className="grid gap-4 xl:grid-cols-2"
       >
         {ADMIN_SECTIONS_WITH_ICONS.map((section) => {
           const Icon = section.icon;

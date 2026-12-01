@@ -9,6 +9,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { signInAction } from "@/actions/auth/login.action";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,6 +37,7 @@ import type { FieldErrors } from "@/core/types/action-result";
 
 export function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -98,6 +100,7 @@ export function LoginForm() {
           return;
         }
 
+        queryClient.clear();
         // El servidor valida cuenta y rol; puede exigir el cambio de contraseña inicial.
         toast.success(`¡Bienvenido, ${result.data.welcomeName}!`);
         setEmail("");

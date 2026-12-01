@@ -1,0 +1,67 @@
+# HU-FACTURAS-001 — Registrar factura
+
+> Estado: Parcialmente implementada; pendiente prueba de extremo a extremo con Supabase.
+
+## Historia
+
+Como **administrador autorizado**, quiero **registrar una factura para un socio y adjuntar su
+archivo PDF**, para **que el socio pueda consultar y descargar el comprobante desde su portal**.
+
+## Criterios de aceptación
+
+1. Dada una persona sin sesión, cuando intenta registrar una factura, entonces recibe
+   `UNAUTHORIZED` y no se realizan cambios.
+2. Dado un usuario autenticado sin `invoices.manage`, cuando intenta registrar una factura,
+   entonces recibe `FORBIDDEN` y no se realizan cambios.
+3. Dado un administrador autorizado, cuando abre **Administración → Facturas → Registrar factura**,
+   entonces puede seleccionar un socio, ingresar el número y período de factura y adjuntar un PDF.
+4. Cuando se envían los datos, entonces se valida que el socio exista (activo o inactivo), el número
+   tenga entre 1 y 50 caracteres después de quitar espacios externos, el período sea cualquier mes
+   válido y el archivo sea un PDF de hasta 10 MiB.
+5. Cuando la factura se registra correctamente, entonces se guarda una fila vinculada al socio y el
+   archivo queda en el bucket privado `invoices`; la ruta guardada en `invoices.file_path` coincide
+   con el nombre del objeto en Storage.
+6. Dado que ya existe una factura con el mismo número o para el mismo socio y período, cuando se
+   intenta registrar otra, entonces se devuelve `CONFLICT` y se elimina el PDF recién subido; si la
+   eliminación falla, se informa un error interno y se registra la ruta para conciliación.
+7. Cuando el registro termina correctamente para un socio activo, entonces la factura aparece en
+   su listado al actualizarse la consulta y este puede descargar únicamente sus propios archivos
+   mediante un enlace firmado de corta duración. Para un socio inactivo, la factura queda guardada,
+   pero el acceso al portal sigue sujeto a que la membresía esté activa.
+8. Dada una falla al persistir la fila después de subir el archivo, cuando termina la operación,
+   entonces se intenta eliminar el objeto subido; si también falla la compensación, se registra el
+   error para su conciliación y no se informa éxito.
+9. Cuando una validación de campo falla, entonces la interfaz muestra el error junto al campo
+   correspondiente; los errores generales se muestran en el formulario.
+
+## Fuera de alcance
+
+- Listado, edición o eliminación administrativa de facturas.
+- Generación del PDF, pagos, notificaciones y conciliación contable.
+- Cambio de los estados de cuenta o membresía del socio.
+
+## Alcance actual y pendientes
+
+- **Permiso previsto:** `invoices.manage`, validado en la Server Action y aplicado por RLS.
+- **Implementado relacionado:** el modelo `invoices`, sus restricciones, auditoría, bucket privado
+  `invoices` y políticas RLS; el portal del socio ya lista facturas y genera descargas autorizadas.
+- **Implementado:** formulario, Server Action protegida por permiso, validación del archivo PDF,
+  persistencia privada y compensación de Storage ante fallas confirmadas de base de datos.
+- **Pendiente:** listado administrativo y prueba de extremo a extremo con Supabase.
+- **Reglas acordadas:** se permiten facturas para socios activos e inactivos y cualquier mes válido,
+  incluidos períodos futuros.
+
+## Referencias
+
+- Contrato: [`Contrato_createInvoice.md`](../../Contratos/invoices/Contrato_createInvoice.md).
+- Esquema y restricciones: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
+- Políticas de acceso y bucket: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
+- Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
+- Consulta de facturas del socio: [`getMemberInvoices`](../../../src/core/services/member/getMemberInvoices.service.ts).
+- Descarga de factura del socio: [`downloadMemberInvoiceAction`](../../../src/actions/invoices/downloadMemberInvoice.action.ts).
+
+## Verificación
+
+| Criterio | Cómo se verificó | Resultado | Fecha |
+| -------- | ---------------- | --------- | ----- |
+| 1–9      | `pnpm exec eslint`, `pnpm exec next typegen` y `pnpm build`; falta prueba con Supabase | Parcial | 2026-11-30 |
