@@ -70,7 +70,7 @@ if (!result.ok) {
 | `member.documentNumber` | `string`              | `trim`, 6–20 caracteres (`members_document_number_length`); único    | Sí para socio |
 
 La contraseña y el estado del perfil **no son input**: el servidor genera una contraseña temporal
-y el perfil se crea en `pending`, para activarse solo al completar el alta. Las reglas de Zod
+y el perfil se crea en `pending`, para activarse solo cuando Auth confirma el cambio de esa contraseña. Las reglas de Zod
 deben ser al menos tan estrictas como los `CHECK` de
 `20261126031431_tables_and_constraints.sql`, porque `handle_new_user` rechaza el alta de Auth si
 el perfil no cumple.
@@ -160,8 +160,9 @@ Orden: **sesión → `users.manage` → Zod → permiso según rol → Servicio*
 - **Base de datos (RLS):** el rol `admin` se asigna con el cliente de sesión y requiere
   `users.manage`; el trigger `protect_user_roles` exige además `roles.manage`. El rol `member` y
   la fila en `members` se crean mediante `register_member()`: la migración no permite insertar
-  directamente en `members`. La activación del perfil y la asignación del rol deben formar parte
-  de una única transacción de finalización.
+  directamente en `members`. La asignación del rol y, si aplica, la creación del socio forman
+  parte de una única transacción; el perfil permanece `pending` hasta que Auth confirme el cambio
+  de contraseña.
 
 ## Efectos en Auth y base de datos
 
@@ -169,10 +170,13 @@ Orden: **sesión → `users.manage` → Zod → permiso según rol → Servicio*
 | ---- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
 | 1    | Auth                            | `admin.createUser`: email confirmado, contraseña temporal, datos comunes en `user_metadata` y `app_metadata` con `status: pending` y `must_change_password: true`                                                      | `createAdminClient()` |
 | 2    | `profiles` (trigger)            | `on_auth_user_created` crea el perfil `pending` y copia `must_change_password` a la columna del perfil                                                                                                                 | Trigger               |
-| 3    | DB (transacción, RPC requerida) | `provision_user(userId, role, member?)`: exige perfil `pending` sin roles ni fila de socio; para `admin`, inserta solo ese rol; para `member`, llama a `register_member()`; al final pone `profiles.status = 'active'` | Sesión (RLS)          |
+| 3    | DB (transacción, RPC requerida) | `provision_user(userId, role, member?)`: exige perfil `pending` sin roles ni fila de socio; para `admin`, inserta solo ese rol; para `member`, llama a `register_member()`; conserva `profiles.status = 'pending'` | Sesión (RLS)          |
+| 4    | Auth trigger                   | Cuando Auth confirma el cambio real de contraseña, `handle_password_changed()` elimina la marca y promueve el perfil `pending` a `active` | Trigger               |
 
 `provision_user()` se agrega en la migración
-`20261127001100_user_provisioning_and_password_change.sql`. Es `SECURITY INVOKER` y se ejecuta
+`20261127001100_user_provisioning_and_password_change.sql`; la migración
+`20261201020000_keep_user_pending_until_first_password_change.sql` conserva el estado `pending`
+hasta el cambio real de contraseña. La RPC es `SECURITY INVOKER` y se ejecuta
 con el contexto de la sesión para que RLS y los triggers apliquen los permisos. Así, las escrituras
 públicas se confirman todas juntas o ninguna. No se insertan facturas en esta operación.
 
@@ -185,8 +189,8 @@ en [`Contrato_changeTemporaryPassword.md`](./Contrato_changeTemporaryPassword.md
 Auth y las tablas públicas no comparten transacción. El contrato garantiza estas invariantes:
 
 1. **Un único rol.** Cada alta termina con `admin` o con `member`, nunca con ambos. `provision_user()` solo acepta un perfil `pending` que todavía no tenga roles ni fila de socio; para un socio, `register_member()` asigna el rol y crea la fila en la misma transacción.
-2. **La cuenta se activa al final.** El perfil nace `pending`; la RPC asigna el rol y, si aplica, el socio, y solo entonces lo pone `active`.
-3. **No hay éxito parcial.** Si falla la RPC, todas sus escrituras públicas se revierten; no queda un perfil activo sin el rol o los datos de socio requeridos.
+2. **Activación tras el primer cambio.** La RPC conserva el perfil `pending`, incluso cuando la provisión terminó. El trigger de Auth lo activa únicamente al confirmar que la contraseña temporal cambió realmente.
+3. **No hay éxito parcial.** Si falla la RPC, todas sus escrituras públicas se revierten; no queda una cuenta provisionada sin el rol o los datos de socio requeridos. Mientras permanece `pending`, solo puede completar el cambio obligatorio; RLS bloquea sus datos de negocio.
 4. **Compensación de Auth:** después de una falla confirmada de la RPC, `admin.deleteUser` elimina la cuenta de Auth y el perfil pendiente en cascada. No se intenta borrar directamente `members`, que no permite `DELETE` y restringe el borrado del perfil.
 5. **Falla al compensar:** si el borrado en Auth falla, el perfil permanece `pending` porque la transacción de finalización se revirtió. Se devuelve `INTERNAL_ERROR` y se registra `userId` y etapa fallida, sin contraseña ni datos sensibles.
 6. **Resultado ambiguo de la RPC:** ante una pérdida de conexión no se debe borrar Auth a ciegas; primero hay que reconciliar por `userId` si la transacción confirmó sus cambios.
@@ -233,14 +237,14 @@ sequenceDiagram
         Service->>Auth: admin.createUser(email, contraseña temporal, metadata)
         Auth-->>DB: on_auth_user_created crea profiles (pending)
         Service->>DB: provision_user(userId, role, member?)
-        Note over DB: Una transacción: exige perfil pending sin roles ni socio,<br/>asigna solo el rol elegido y activa el perfil al final.
+        Note over DB: Una transacción: exige perfil pending sin roles ni socio,<br/>asigna solo el rol elegido y conserva el perfil pending.
         alt la transacción falla
           DB-->>Service: error (rollback completo)
           Service->>Auth: admin.deleteUser(userId)
           Auth-->>Service: cuenta eliminada | error de compensación
           Service-->>Action: CONFLICT / INTERNAL_ERROR
         else transacción confirmada
-          DB-->>Service: perfil activo y alta completa
+          DB-->>Service: perfil pending, con rol y alta completa
           Service-->>Action: userId + contraseña temporal
         end
         Action-->>Front: ActionResult de éxito o error
@@ -255,8 +259,9 @@ sequenceDiagram
 ## Estado de implementación
 
 El Action, schema y service de alta, reemisión y cambio obligatorio están implementados. La
-migración `20261127001100_user_provisioning_and_password_change.sql` agrega `provision_user()` y
-permite la lectura mínima de roles propios durante el cambio obligatorio. El front implementa el
+migración `20261127001100_user_provisioning_and_password_change.sql` agrega `provision_user()`; la
+migración `20261201020000_keep_user_pending_until_first_password_change.sql` conserva `pending`
+hasta cambiar la contraseña y permite la lectura mínima de roles propios durante ese cambio. El front implementa el
 formulario único en **Administración → Usuarios → Registrar usuario**, la confirmación con botón
 para copiar la contraseña y la ruta **/cambiar-contrasena** con protección de las áreas privadas.
 La vista de usuarios y la integración visual de la reemisión quedan pendientes.
@@ -265,7 +270,7 @@ La vista de usuarios y la integración visual de la reemisión quedan pendientes
 
 1. **Política de contraseña temporal:** 16 caracteres generados con CSPRNG por `crypto.randomInt`, con mayúsculas, minúsculas, números y símbolos, excluyendo caracteres visualmente ambiguos. La configuración local de Supabase acepta esa longitud.
 2. **Cambio obligatorio y RLS:** el backend permite leer únicamente los roles propios durante el cambio obligatorio; `/cambiar-contrasena` y la redirección de `/admin` y `/portal` están implementadas.
-3. **Transacción de finalización:** `provision_user()` exige un perfil `pending` sin roles ni socio, aplica el rol único, invoca `register_member()` para socios y activa el perfil al final. La compensación de Auth se hace después de confirmar el rollback.
+3. **Transacción de finalización:** `provision_user()` exige un perfil `pending` sin roles ni socio, aplica el rol único e invoca `register_member()` para socios. La activación ocurre después, al cambiar realmente la contraseña temporal; la compensación de Auth se hace después de confirmar el rollback.
 4. **Permisos para crear administradores:** el actor requiere `users.manage` y `roles.manage`; el trigger `protect_user_roles` no permite asignar `admin` con `users.manage` solamente. El rol semilla `admin` tiene ambos permisos y el resto del catálogo.
 5. **Bootstrap:** la primera cuenta administradora se crea manualmente según la migración seed; este contrato aplica a altas posteriores.
 6. **Limpieza de cuentas `pending` huérfanas:** si falla el borrado compensatorio de Auth, queda pendiente un procedimiento manual o una tarea de mantenimiento.

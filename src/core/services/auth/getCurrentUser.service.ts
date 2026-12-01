@@ -58,7 +58,13 @@ export const getCurrentUser = cache(async (): Promise<GetCurrentUserResult> => {
   ]);
 
   if (profileError) return { ok: false, code: "INTERNAL_ERROR" };
-  if (profile?.status !== "active") return { ok: false, code: "FORBIDDEN" };
+  if (
+    !profile ||
+    (profile.status !== "active" &&
+      !(profile.status === "pending" && profile.must_change_password))
+  ) {
+    return { ok: false, code: "FORBIDDEN" };
+  }
 
   if (rolesError) return { ok: false, code: "INTERNAL_ERROR" };
 

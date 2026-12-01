@@ -36,7 +36,10 @@ export async function changeTemporaryPassword(
     .maybeSingle();
 
   if (profileError) return { ok: false, code: "INTERNAL_ERROR" };
-  if (profile?.status !== "active" || !profile.must_change_password) {
+  if (
+    (profile?.status !== "active" && profile?.status !== "pending") ||
+    !profile.must_change_password
+  ) {
     return { ok: false, code: "FORBIDDEN" };
   }
 
@@ -123,11 +126,15 @@ export async function changeTemporaryPassword(
 
   const { data: updatedProfile, error: updatedProfileError } = await supabase
     .from("profiles")
-    .select("must_change_password")
+    .select("status, must_change_password")
     .eq("id", userId)
     .maybeSingle();
 
-  if (updatedProfileError || updatedProfile?.must_change_password !== false) {
+  if (
+    updatedProfileError ||
+    updatedProfile?.status !== "active" ||
+    updatedProfile.must_change_password
+  ) {
     return { ok: false, code: "INTERNAL_ERROR" };
   }
 

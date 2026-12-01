@@ -6,7 +6,7 @@
 | Action     | `src/actions/auth/changeTemporaryPassword.action.ts` (`changeTemporaryPasswordAction`)  |
 | Schema     | `src/core/schemas/auth/changeTemporaryPassword.schema.ts` (`changeTemporaryPasswordSchema`) |
 | Servicio   | `src/core/services/auth/changeTemporaryPassword.service.ts`                             |
-| Permiso    | Usuario autenticado, con perfil `active` y cambio obligatorio pendiente; solo su propia cuenta |
+| Permiso    | Usuario autenticado, con perfil `pending` o `active` y cambio obligatorio pendiente; solo su propia cuenta |
 | Transporte | Server Action; no existe un Route Handler equivalente                                   |
 
 ## Uso desde el front
@@ -61,7 +61,7 @@ La ruta del cambio obligatorio es `/cambiar-contrasena`. Si la marca no está pe
 | code               | Cuándo                                                                                                                                           | message                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
 | `UNAUTHORIZED`     | No hay sesión                                                                                                                                    | Necesitas iniciar sesión para continuar                    |
-| `FORBIDDEN`        | Hay sesión pero no hay cambio obligatorio pendiente; perfil no `active`; o sin rol activo `admin`/`member`                                        | No tienes permiso para realizar esta acción                |
+| `FORBIDDEN`        | Hay sesión pero no hay cambio obligatorio pendiente; perfil no `pending`/`active`; o sin rol activo `admin`/`member`                                | No tienes permiso para realizar esta acción                |
 | `VALIDATION_ERROR` | Falla `changeTemporaryPasswordSchema` (contraseña no válida o confirmación distinta); o Auth rechaza la nueva contraseña por política o por ser igual a la actual (`weak_password`, `same_password`) | Datos inválidos (con `fieldErrors`, p. ej. "La nueva contraseña debe ser distinta a la actual") |
 | `INTERNAL_ERROR`   | Falla de Auth, de las lecturas de perfil/rol o del sistema                                                                                        | Error inesperado. Inténtalo de nuevo                       |
 
@@ -73,10 +73,10 @@ Orden: **sesión → estado de cambio obligatorio → Zod → Servicio**. Se ver
 
 - **Action:**
   1. `auth.getUser()` validado en servidor (no la cookie sin verificar). Sin sesión → `UNAUTHORIZED`.
-  2. Lee la marca de cambio obligatorio del usuario autenticado. Si no está pendiente → `FORBIDDEN`.
+  2. Lee el perfil propio. Acepta `pending` o `active` con `must_change_password = true`; de otro modo → `FORBIDDEN`.
   3. `changeTemporaryPasswordSchema.safeParse`.
 - **Servicio, comprobaciones previas (solo lectura):**
-  1. `profiles.status` propio (`profiles_select_own`) es `active`; si no → `FORBIDDEN`.
+  1. `profiles.status` propio (`profiles_select_own`) es `pending` o `active` y `must_change_password` está activo; si no → `FORBIDDEN`.
   2. Lee roles activos propios (`user_roles_select_own`, `roles_select_assigned`) y resuelve `redirectTo`; sin `admin` ni `member` → `FORBIDDEN`.
   Se hace **antes** de escribir, para que una falla de lectura no deje la contraseña cambiada sin poder informar el destino.
 - **Base de datos (RLS):** solo lecturas propias con el cliente de sesión. Las políticas de acceso a datos protegidos deniegan el acceso mientras `profiles.must_change_password = true`. `app_metadata.must_change_password` se sincroniza al crear la cuenta y cuando cambia la contraseña; la RLS usa el estado del perfil, no el claim del JWT. Se permite únicamente leer el perfil y roles propios mínimos para completar el flujo.
@@ -86,7 +86,7 @@ Orden: **sesión → estado de cambio obligatorio → Zod → Servicio**. Se ver
 | Paso | Dónde | Qué                                                                          | Cliente               |
 | ---- | ----- | ---------------------------------------------------------------------------- | --------------------- |
 | 1    | Auth  | Elimina `app_metadata.must_change_password` del usuario autenticado           | `createAdminClient()` |
-| 2    | Auth  | `auth.updateUser({ password })` de la propia sesión; el trigger sincroniza `profiles.must_change_password` | Sesión (`server.ts`) |
+| 2    | Auth  | `auth.updateUser({ password })` de la propia sesión; el trigger sincroniza `profiles.must_change_password` y activa el perfil si estaba `pending` | Sesión (`server.ts`) |
 | 3    | Auth  | Verifica que el perfil ya no requiera cambio y renueva la sesión               | Sesión (`server.ts`)  |
 
 - Al reemplazarse la contraseña en el paso 2, la temporal deja de ser válida (criterio 8). No existe ninguna copia que consultar: la contraseña temporal solo se mostró una vez al crearla.
@@ -98,7 +98,7 @@ Orden: **sesión → estado de cambio obligatorio → Zod → Servicio**. Se ver
 
 La Action primero quita la marca de Auth, pero el perfil sigue bloqueado en la base. El trigger
 solo libera `profiles.must_change_password` después de que Auth confirme un cambio real de
-contraseña.
+contraseña; en ese mismo paso activa el perfil si estaba `pending`.
 
 1. **Falla el paso 1:** no se cambia la contraseña y el perfil conserva `must_change_password = true`; RLS mantiene bloqueado el acceso a datos de negocio.
 2. **Falla el paso 2:** aunque `app_metadata` ya no tenga la marca, el trigger no se ejecuta y `profiles.must_change_password` sigue activo. Se devuelve `VALIDATION_ERROR` o `INTERNAL_ERROR`; el usuario puede reintentar sin desbloquear datos.
@@ -108,7 +108,7 @@ contraseña.
 
 ## Efectos secundarios
 
-- Actualiza la contraseña en Supabase Auth y elimina la marca de cambio obligatorio.
+- Actualiza la contraseña en Supabase Auth, elimina la marca de cambio obligatorio y activa el perfil si estaba `pending`.
 - La Action renueva la sesión mediante `@supabase/ssr` antes de navegar.
 - El cliente navega a `redirectTo` y ejecuta `router.refresh()`.
 - Usa `createAdminClient()` solo para la marca del propio usuario.
@@ -129,7 +129,7 @@ sequenceDiagram
   Action->>Auth: getUser() verificado
   Auth-->>Action: userId
   Action->>DB: leer status y profiles.must_change_password propios
-  DB-->>Action: perfil activo + cambio pendiente | error
+  DB-->>Action: perfil pending/active + cambio pendiente | error
   alt sin sesión o sin cambio pendiente
     Action-->>Front: ActionResult<UNAUTHORIZED | FORBIDDEN>
   else sesión con cambio pendiente
@@ -154,7 +154,7 @@ sequenceDiagram
           alt Auth rechaza o falla al cambiar contraseña
             Service-->>Action: VALIDATION_ERROR / INTERNAL_ERROR
           else contraseña actualizada
-            Auth->>DB: trigger sincroniza profiles.must_change_password
+            Auth->>DB: trigger limpia must_change_password y activa el perfil pending
             Service->>Auth: refreshSession()
             Service-->>Action: ChangeTemporaryPasswordData | INTERNAL_ERROR
           end
@@ -168,7 +168,7 @@ sequenceDiagram
 ## Estado y pendientes
 
 1. **Política de contraseña.** `newPassword` acepta entre 8 y 72 caracteres, sin recorte. Supabase Auth valida la política final; las contraseñas temporales generadas tienen 16 caracteres.
-2. **RLS durante el cambio obligatorio.** Implementado en la migración de alta: se permite leer únicamente roles propios mientras `profiles.must_change_password` está activo; `has_permission()` y `current_member_id()` siguen bloqueando datos de negocio.
+2. **RLS durante el cambio obligatorio.** La migración `20261201020000_keep_user_pending_until_first_password_change.sql` permite leer únicamente roles propios mientras `profiles.must_change_password` está activo; `has_permission()` y `current_member_id()` siguen bloqueando datos de negocio.
 3. **Protección de rutas.** [`Contrato_getCurrentUser.md`](../auth/Contrato_getCurrentUser.md), `/admin`, `/portal` y la ruta `/cambiar-contrasena` aplican la redirección según el estado de cambio obligatorio.
 4. **Entrega perdida de la contraseña temporal.** La Action de reemisión genera una clave nueva, no recupera la anterior y fuerza nuevamente el cambio obligatorio; falta construir el listado de usuarios y su interfaz de reemisión.
 5. **Actualización documental del alcance.** [`Contrato_signIn.md`](../auth/Contrato_signIn.md) y [`Contrato_auth.md`](../auth/Contrato_auth.md) incorporan el destino obligatorio de cambio y la operación relacionada.

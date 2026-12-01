@@ -51,7 +51,11 @@ export async function changeTemporaryPasswordAction(
       };
     }
 
-    if (profile?.status !== "active" || !profile.must_change_password) {
+    if (
+      !profile ||
+      (profile.status !== "active" && profile.status !== "pending") ||
+      !profile.must_change_password
+    ) {
       return {
         ok: false,
         error: {

@@ -15,7 +15,7 @@ Como **administrador**, quiero **consultar y filtrar el listado de usuarios por 
 5. Cuando el administrador filtra por rol, puede seleccionar todos, solo administradores o solo socios.
 6. Cuando el administrador filtra por estado, puede seleccionar activos, dados de baja, pendientes o todos.
 7. Cuando selecciona filtros de rol y estado, entonces el listado muestra las cuentas que cumplen ambos filtros; una cuenta con varios roles aparece una sola vez y puede coincidir con más de un filtro de rol.
-8. Dado un administrador que consulta el listado por primera vez, entonces se muestran todos los roles y solo las cuentas activas por defecto. La opción de todos los estados incluye cuentas pendientes.
+8. Dado un administrador que consulta el listado por primera vez, entonces se muestran todos los roles y todos los estados por defecto, de modo que las cuentas nuevas `pending` sean visibles.
 9. El listado se ordena ascendentemente por apellido y luego por nombre.
 10. Cada fila muestra un botón Editar deshabilitado hasta que se implemente la página de edición.
 11. En las cuentas activas e inactivas, el botón de cambio de estado abre un modal de confirmación con nombre, email, roles, estado actual y el cambio solicitado. No se modifica la cuenta hasta confirmar.
@@ -39,7 +39,7 @@ Como **administrador**, quiero **consultar y filtrar el listado de usuarios por 
 
 ## Decisiones de interfaz
 
-- El filtro de estado inicial es `active`; `all` incluye también perfiles `pending`.
+- El filtro de estado inicial es `all`; así quedan visibles las cuentas `pending` creadas hasta que el usuario cambie su contraseña.
 - La edición se muestra como acción futura deshabilitada.
 - El modal de confirmación muestra solo los datos necesarios para reconocer la cuenta: nombre completo, email, roles y estado. No muestra documento ni otros datos de socio.
 - El cambio de estado se implementa en la operación separada `changeUserStatus`, no dentro del servicio de listado.
@@ -55,4 +55,4 @@ Como **administrador**, quiero **consultar y filtrar el listado de usuarios por 
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–13     | Pendiente de implementación y pruebas por escenario | Pendiente | — |
+| 1–13     | Implementación existente; falta verificar los criterios con usuarios de prueba | Parcial | — |

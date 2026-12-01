@@ -43,7 +43,7 @@ async function getProvisionState(
 ): Promise<ProvisionState> {
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("status")
+    .select("status, must_change_password")
     .eq("id", userId)
     .maybeSingle();
 
@@ -69,7 +69,8 @@ async function getProvisionState(
   }
 
   const isCommitted =
-    profile.status === "active" &&
+    profile.status === "pending" &&
+    profile.must_change_password &&
     assignedRoles.length === 1 &&
     assignedRoles[0]?.role_id === roleId &&
     (role === "admin" || member?.is_active === true);

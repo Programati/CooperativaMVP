@@ -48,7 +48,7 @@ type CurrentUser = {
 };
 ```
 
-`status` no se incluye: solo se devuelve con `profiles.status = 'active'`. `mustChangePassword` proviene de `app_metadata.must_change_password`, leído de la respuesta verificada de `auth.getUser()`.
+`status` no se incluye en `CurrentUser`; el servicio solo devuelve perfiles `active`, o `pending` mientras exista un cambio obligatorio de contraseña y un rol activo. `mustChangePassword` proviene de `profiles.must_change_password`.
 
 ## Errores
 
@@ -57,16 +57,16 @@ El servicio devuelve `{ ok: false, code }` (sin `message`; no es una Action).
 | code             | Cuándo                                                              | Qué hace quien llama                                     |
 | ---------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
 | `UNAUTHORIZED`   | No hay sesión válida (`auth.getUser()` falla o no devuelve usuario) | Layouts → `redirect("/login")`; `/` → muestra bienvenida |
-| `FORBIDDEN`      | Hay sesión, pero `profiles.status ≠ 'active'` o sin rol activo      | Layouts → `redirect("/")`; `/` → muestra bienvenida      |
+| `FORBIDDEN`      | Hay sesión, pero el perfil no está habilitado para acceder ni cambiar contraseña, o no tiene rol activo | Layouts → `redirect("/")`; `/` → muestra bienvenida |
 | `INTERNAL_ERROR` | Falla inesperada al leer perfil o roles                             | `throw` (lo captura el error boundary de Next.js)        |
 
 ## Validación por capa
 
 - **Servicio:**
   1. `auth.getUser()` (valida el token con Supabase; no usar `getSession()`). Error de sesión ausente → `UNAUTHORIZED`; otra falla → `INTERNAL_ERROR`.
-  2. Lee `profiles` (`name`, `last_name`, `status`) del propio usuario. Si `status ≠ 'active'` → `FORBIDDEN`.
+  2. Lee `profiles` (`name`, `last_name`, `status`, `must_change_password`) del propio usuario. Acepta `active`, o `pending` solo con cambio obligatorio; cualquier otro estado → `FORBIDDEN`.
   3. Lee `user_roles → roles(code, is_active)` y resuelve el rol con `ROLE_PRIORITY`. Sin `admin` ni `member` activo → `FORBIDDEN`.
-  4. Devuelve `mustChangePassword` desde el `app_metadata` del usuario verificado. La marca no reemplaza la comprobación de perfil ni de rol.
+  4. Devuelve `mustChangePassword` desde `profiles.must_change_password`; la marca solo habilita la ruta de cambio temporal y no concede acceso a datos de negocio.
 - **Base de datos (RLS):** lecturas con el cliente autenticado (mismas políticas que `signIn`).
 - **Caché:** envuelto en `cache()` de React para que layout y página compartan una sola consulta por request.
 
@@ -76,7 +76,7 @@ El servicio devuelve `{ ok: false, code }` (sin `message`; no es una Action).
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `/admin`              | Si `mustChangePassword`, redirigir a `/cambiar-contrasena`; si no, exigir `admin`.                                     |
 | `/portal`             | Si `mustChangePassword`, redirigir a `/cambiar-contrasena`; si no, exigir `member`.                                    |
-| `/cambiar-contrasena` | Permitir solo con sesión, perfil activo y `mustChangePassword = true`; si ya se cambió, redirigir a `ROLE_HOME[role]`. |
+| `/cambiar-contrasena` | Permitir solo con sesión, perfil `pending` o `active` y `mustChangePassword = true`; si ya se cambió, redirigir a `ROLE_HOME[role]`. |
 | `/`                   | Si `mustChangePassword`, redirigir a `/cambiar-contrasena`; en otro caso, conservar el comportamiento actual por rol.  |
 
 El orden importa: la marca de cambio obligatorio se procesa antes de la redirección por rol. La ruta de cambio debe quedar fuera del guard que la redirige a sí misma.
@@ -105,18 +105,18 @@ sequenceDiagram
     end
   else usuario verificado
     Supabase-->>Service: usuario autenticado
-    Service->>Supabase: SELECT profiles (name, last_name, status)
+    Service->>Supabase: SELECT profiles (name, last_name, status, must_change_password)
     Note over Supabase: profiles_select permite al usuario leer su propio perfil sin filtrar por status.
     alt falla la lectura del perfil
       Supabase-->>Service: error
       Service-->>Front: INTERNAL_ERROR
-    else perfil ausente o status != active
+    else perfil ausente o status no permitido
       Supabase-->>Service: perfil null | status no activo
       Service-->>Front: FORBIDDEN
-    else perfil activo
-      Supabase-->>Service: name, last_name, status = active
+    else perfil activo o pendiente con cambio requerido
+      Supabase-->>Service: perfil autorizado para acceso o cambio obligatorio
       Service->>Supabase: SELECT user_roles JOIN roles (code, is_active)
-      Note over Supabase: RLS de user_roles y roles requiere status = active y must_change_password = false.
+      Note over Supabase: RLS permite la lectura mínima de roles propios durante el cambio; el acceso a negocio sigue bloqueado.
       alt falla la lectura de roles
         Supabase-->>Service: error
         Service-->>Front: INTERNAL_ERROR
@@ -135,8 +135,8 @@ sequenceDiagram
 
 - **Implementado:**
   - `src/core/types/auth/currentUser.types.ts`: `CurrentUser`.
-  - `src/core/services/auth/getCurrentUser.service.ts`: sesión, `status`, rol y `cache()`.
+  - `src/core/services/auth/getCurrentUser.service.ts`: sesión, perfil activo o pendiente con cambio obligatorio, rol y `cache()`.
   - `src/app/page.tsx`: redirige según rol si hay sesión y acceso.
   - `src/app/admin/layout.tsx` y `src/app/portal/layout.tsx`: validan sesión y rol.
   - `src/app/admin/page.tsx` y `src/app/portal/page.tsx`: páginas base.
-- **Pendiente:** agregar `mustChangePassword` al tipo y servicio; integrar la redirección en los layouts y proteger `/cambiar-contrasena`; probar socio, admin, sin sesión, perfil inactivo y cambio obligatorio pendiente.
+- **Pendiente:** probar socio, admin, sin sesión, perfil inactivo y cuenta pendiente durante el cambio obligatorio.

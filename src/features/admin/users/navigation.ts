@@ -17,7 +17,7 @@ export function buildUsersListHref({
 
   if (search) searchParams.set("search", search);
   if (roleFilter !== "all") searchParams.set("roleCode", roleFilter);
-  if (statusFilter !== "active") searchParams.set("status", statusFilter);
+  if (statusFilter !== "all") searchParams.set("status", statusFilter);
 
   const query = searchParams.toString();
   return query ? `${USERS_LIST_PATH}?${query}` : USERS_LIST_PATH;
@@ -43,7 +43,7 @@ export function normalizeUsersListHref(returnTo?: string | string[]) {
   const parsedFilters = listUsersSchema.safeParse({
     search: searchParams.get("search") ?? undefined,
     roleCode: searchParams.get("roleCode") ?? "all",
-    status: searchParams.get("status") ?? "active",
+    status: searchParams.get("status") ?? "all",
   });
 
   if (!parsedFilters.success) return USERS_LIST_PATH;
@@ -51,6 +51,6 @@ export function normalizeUsersListHref(returnTo?: string | string[]) {
   return buildUsersListHref({
     search: parsedFilters.data.search,
     roleFilter: parsedFilters.data.roleCode ?? "all",
-    statusFilter: parsedFilters.data.status ?? "active",
+    statusFilter: parsedFilters.data.status ?? "all",
   });
 }

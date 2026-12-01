@@ -43,7 +43,7 @@ Todos los campos son opcionales; sin input devuelve todas las cuentas.
 
 `search` coincide (sin distinguir mayúsculas ni acentos, por contenido) con `name`, `last_name` o email. Los filtros se combinan con AND.
 
-El front envía `"all"` para cualquiera de los filtros de rol o estado cuando no limita ese criterio; `listUsersSchema` lo normaliza a un filtro omitido antes de llamar al Servicio. La interfaz inicia con todos los roles y `status = "active"`; la opción de todos los estados no excluye cuentas `pending`.
+El front envía `"all"` para cualquiera de los filtros de rol o estado cuando no limita ese criterio; `listUsersSchema` lo normaliza a un filtro omitido antes de llamar al Servicio. La interfaz inicia con todos los roles y todos los estados, para que las cuentas `pending` recién creadas sean visibles.
 
 ```json
 { "search": "pérez", "roleCode": "member", "status": "active" }

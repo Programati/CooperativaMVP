@@ -38,7 +38,7 @@ function getStatusFilter(value: string | string[] | undefined) {
   ) {
     return value;
   }
-  return value === undefined ? "active" : "all";
+  return "all";
 }
 
 function UsersPageFallback() {
@@ -134,7 +134,7 @@ async function UsersPageContent({ searchParams }: UsersPageProps) {
   const parsedFilters = listUsersSchema.safeParse({
     search: params.search,
     roleCode: params.roleCode ?? "all",
-    status: params.status ?? "active",
+    status: params.status ?? "all",
   });
 
   if (!parsedFilters.success) {

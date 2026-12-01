@@ -66,7 +66,13 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
   ]);
 
   if (profileError) return failAfterSignIn("INTERNAL_ERROR");
-  if (profile?.status !== "active") return failAfterSignIn("FORBIDDEN");
+  if (
+    !profile ||
+    (profile.status !== "active" &&
+      !(profile.status === "pending" && profile.must_change_password))
+  ) {
+    return failAfterSignIn("FORBIDDEN");
+  }
 
   if (rolesError) return failAfterSignIn("INTERNAL_ERROR");
 

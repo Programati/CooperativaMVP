@@ -124,9 +124,7 @@ export function ChangeTemporaryPasswordForm() {
                 }
                 aria-pressed={isNewPasswordVisible}
                 disabled={isPending}
-                onClick={() =>
-                  setIsNewPasswordVisible((visible) => !visible)
-                }
+                onClick={() => setIsNewPasswordVisible((visible) => !visible)}
               >
                 {isNewPasswordVisible ? (
                   <EyeSlashIcon aria-hidden="true" />
@@ -137,8 +135,8 @@ export function ChangeTemporaryPasswordForm() {
             </InputGroupAddon>
           </InputGroup>
           <FieldDescription>
-            Debe tener entre 8 y 72 caracteres y no puede ser la contraseña
-            temporal actual.
+            Debe tener mínimo 8 caracteres y no puede ser la contraseña temporal
+            actual.
           </FieldDescription>
           <FieldError>{newPasswordError}</FieldError>
         </Field>

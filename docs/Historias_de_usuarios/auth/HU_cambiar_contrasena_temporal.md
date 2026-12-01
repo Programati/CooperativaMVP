@@ -11,7 +11,7 @@ Como **usuario que recibió una contraseña temporal**, quiero **definir mi prop
 1. Dado un usuario que inicia sesión con una contraseña temporal, cuando la autenticación es válida, entonces no puede acceder a `/admin`, `/portal` ni a sus datos protegidos hasta completar el cambio.
 2. Cuando el usuario debe cambiar su contraseña temporal, entonces la aplicación lo dirige a `/cambiar-contrasena` y no le permite omitirlo navegando directamente a otra ruta protegida.
 3. Dado un usuario sin sesión, cuando intenta completar el cambio, entonces recibe `UNAUTHORIZED`.
-4. Dado un usuario autenticado con cambio obligatorio pendiente, cuando envía una nueva contraseña válida y su confirmación coincide, entonces la contraseña de Supabase Auth se actualiza y se elimina la obligación de cambio.
+4. Dado un usuario autenticado con cambio obligatorio pendiente, cuando envía una nueva contraseña válida y su confirmación coincide, entonces la contraseña de Supabase Auth se actualiza, se elimina la obligación de cambio y, si el perfil estaba `pending`, pasa a `active`.
 5. Cuando el cambio termina correctamente, entonces el usuario accede al destino correspondiente a sus roles activos; si tiene `admin` y `member`, el destino es `/admin`.
 6. Dada una contraseña no válida o una confirmación diferente, cuando intenta cambiarla, entonces recibe `VALIDATION_ERROR`, la contraseña actual no cambia y la obligación permanece activa.
 7. Dada una falla de Supabase Auth, cuando intenta cambiarla, entonces recibe un error explícito y no se permite el acceso al portal como si el cambio hubiera terminado correctamente.
@@ -26,7 +26,7 @@ Como **usuario que recibió una contraseña temporal**, quiero **definir mi prop
 
 ## Alcance actual y pendientes
 
-- **Permiso actual:** usuario autenticado con cambio obligatorio pendiente; solo puede actualizar su propia contraseña.
+- **Permiso actual:** usuario autenticado con perfil `pending` o `active` y cambio obligatorio pendiente; solo puede actualizar su propia contraseña.
 - **Permiso previsto:** igual al actual.
 - **Implementado:** Action, schema y service para cambiar la clave; formulario y ruta `/cambiar-contrasena`; login y layouts bloquean el acceso a `/admin` y `/portal` hasta completar el cambio; RLS mantiene protegidos los datos de negocio.
 - **Pendiente:** validar el flujo completo contra Supabase y completar la reemisión desde la futura lista de usuarios.
