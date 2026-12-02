@@ -27,7 +27,7 @@ async function SessionAction() {
   if (result.code === "FORBIDDEN") {
     return (
       <div className="flex flex-col items-center gap-3">
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-muted-foreground">
           Tu cuenta no tiene acceso. Contacta al administrador.
         </p>
         <LogoutButton />
@@ -42,13 +42,13 @@ export default function Home() {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <AppHeader />
-      <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-16">
+      <main className="flex flex-1 items-center justify-center bg-background px-6 py-16 text-foreground">
         <div className="flex w-full max-w-xl flex-col items-center gap-8 text-center">
           <div className="flex flex-col items-center gap-4">
-            <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
               Bienvenido a CooperativaMVP
             </h1>
-            <p className="max-w-md text-base leading-7 text-zinc-600">
+            <p className="max-w-md text-base leading-7 text-muted-foreground">
               El portal de la cooperativa donde cada socio puede consultar y
               descargar sus facturas de forma simple y segura.
             </p>
@@ -60,7 +60,7 @@ export default function Home() {
 
           <PublicFeatureList />
 
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             ¿No tienes cuenta? Las cuentas las crea el administrador de la
             cooperativa.
           </p>

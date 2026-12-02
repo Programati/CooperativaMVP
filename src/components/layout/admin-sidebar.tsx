@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ADMIN_SECTIONS_WITH_ICONS } from "@/features/admin/admin-icons";
 import { LogoutButton } from "@/features/auth/components/logout-button";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export function AdminSidebar({ userName }: { userName: string }) {
   const pathname = usePathname();
@@ -94,6 +95,10 @@ export function AdminSidebar({ userName }: { userName: string }) {
               <ListIcon data-icon="inline-start" weight="regular" />
             )}
           </Button>
+        </div>
+
+        <div className={cn("px-1 pt-2", isExpanded ? "px-3 md:px-4" : "md:px-4")}>
+          <ThemeToggle />
         </div>
 
         <nav

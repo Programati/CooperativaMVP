@@ -5,7 +5,7 @@ export function AppNav() {
     <nav aria-label="Navegación principal" className="flex items-center gap-2">
       <Link
         href="/login"
-        className="rounded-md px-3 py-2 text-sm font-medium text-zinc-900 transition-colors hover:text-zinc-950"
+        className="rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:text-foreground"
       >
         Ir a la plataforma
       </Link>

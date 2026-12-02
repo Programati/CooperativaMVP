@@ -45,3 +45,5 @@ next-env.d.ts
 
 # Antigravity
 .antigravityignore
+# Local AI runtime state
+.atl/
