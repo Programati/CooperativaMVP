@@ -17,7 +17,7 @@ Como **administrador**, quiero **crear una cuenta, asignarle un único rol (admi
 7. Cuando la creación termina correctamente, entonces el perfil queda con estado `pending`, solo el rol elegido está asignado y el usuario recibe una contraseña temporal generada por el sistema. La pantalla muestra el correo y la clave una sola vez e incluye un botón **Copiar contraseña** con confirmación; si copiar falla, informa el error y deja la clave seleccionable. No se guarda en almacenamiento persistente ni se registra en logs. Al cambiar la contraseña, el perfil pasa a `active` y el usuario puede acceder al área correspondiente, según [`HU-AUTH-003`](../auth/HU_cambiar_contrasena_temporal.md).
 8. Dado un email, número de socio o documento ya utilizado, cuando se intenta crear la cuenta, entonces recibe `CONFLICT` y no queda una cuenta activa incompleta.
 9. Dada una falla en cualquier etapa de la creación, cuando la operación termina, entonces no se informa éxito ni queda un perfil activo sin sus roles requeridos o, si corresponde, sin su registro de socio.
-10. Cuando la creación termina, entonces el administrador no puede recuperar la contraseña temporal original; si se pierde, puede emitir una nueva bajo los permisos requeridos y el usuario debe cambiarla antes de acceder a datos protegidos.
+10. Cuando la creación termina, entonces el administrador no puede recuperar la contraseña temporal original.
 
 ## Fuera de alcance
 
@@ -32,19 +32,20 @@ Como **administrador**, quiero **crear una cuenta, asignarle un único rol (admi
 - **Permisos:** se requiere `users.manage`; para asignar `admin` también `roles.manage`, y para crear un socio también `members.manage`. El rol `admin` del seed tiene esos permisos.
 - **Control de permisos:** la Action valida estos permisos y la base de datos los hace cumplir mediante RLS y triggers.
 - **Bootstrap:** el primer administrador se crea manualmente; esta operación presupone que ya existe un administrador activo autorizado.
-- **Implementado:** el backend crea la cuenta y el perfil `pending`, asigna el rol único y registra al socio mediante la RPC transaccional; el perfil solo pasa a `active` cuando Auth confirma el cambio de contraseña temporal. La contraseña temporal se puede reemitir sin recuperar la anterior.
+- **Implementado:** el backend crea la cuenta y el perfil `pending`, asigna el rol único y registra al socio mediante la RPC transaccional; el perfil solo pasa a `active` cuando Auth confirma el cambio de contraseña temporal. La reemisión de una contraseña temporal está especificada en [`HU-USUARIOS-006`](./HU_reemitir_contrasena_temporal.md).
 - **Implementado en el front:** formulario único de alta, campos condicionales por rol, confirmación con botón para copiar la contraseña temporal y ruta/formulario `/cambiar-contrasena`; las áreas `/admin` y `/portal` redirigen si el cambio sigue pendiente.
-- **Pendiente:** listado de usuarios e integración de la reemisión temporal desde ese listado; validar los flujos de extremo a extremo con Supabase.
+- **Pendiente:** validar los flujos de extremo a extremo con Supabase.
 
 ## Decisiones pendientes
 
-- Crear la interfaz de listado y reemisión temporal, reutilizando la confirmación de contraseña con botón para copiar.
 - Validar los flujos de error y respuesta perdida contra una instancia Supabase de desarrollo.
 
 ## Referencias
 
 - Contrato: [`Contrato_createUser.md`](../../Contratos/users/Contrato_createUser.md).
+- Operación relacionada: [`HU_reemitir_contrasena_temporal.md`](./HU_reemitir_contrasena_temporal.md).
 - HU relacionada: [`HU_cambiar_contrasena_temporal.md`](../auth/HU_cambiar_contrasena_temporal.md).
+- Módulo users: [`Contrato_users.md`](../../Contratos/users/Contrato_users.md).
 - Esquema de perfiles, roles y socios: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
 - Creación automática de perfiles y protección de estado: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql) y [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
 - Permisos y acceso RLS: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql) y [`seed`](../../../supabase/migrations/20261126031441_seed.sql).

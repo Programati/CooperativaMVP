@@ -1,178 +1,116 @@
-# updateUser — Editar usuario
+# updateUser — Editar datos de usuario
 
-| Campo      | Valor                                                                         |
-| ---------- | ----------------------------------------------------------------------------- |
-| HU         | [`HU-USUARIOS-004`](../../Historias_de_usuarios/usuarios/HU_editar_usuario.md) |
-| Action     | `src/actions/users/updateUser.action.ts` (`updateUserAction`)                 |
-| Schema     | `src/core/schemas/users/updateUser.schema.ts` (`updateUserSchema`)            |
-| Servicio   | `src/core/services/users/updateUser.service.ts`                               |
-| Permiso    | `users.manage`; si envía `roles` o edita datos de socio, además `members.manage` |
-| Transporte | Server Action; no existe un Route Handler equivalente                         |
+| Campo | Valor |
+| ----- | ----- |
+| HU | [`HU-USUARIOS-004`](../../Historias_de_usuarios/usuarios/HU_editar_usuario.md) |
+| Módulo | [`Contrato_users.md`](./Contrato_users.md) |
+| UI | `src/features/admin/components/user-detail-panel.tsx` |
+| Action | `src/actions/users/updateUser.action.ts` (`updateUserAction`) |
+| Schema | `src/core/schemas/users/updateUser.schema.ts` (`updateUserSchema`) |
+| Servicio | `src/core/services/users/updateUser.service.ts` (`updateUser`) |
+| Permiso | `users.manage`; para actualizar los datos de socio también se requiere `members.manage` |
+| Transporte | Server Action; no existe Route Handler equivalente |
 
 ## Uso desde el front
 
-| Import             | Ruta                                          | Para qué                                                                                     |
-| ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `updateUserAction` | `src/actions/users/updateUser.action.ts`      | Guarda los cambios de una cuenta                                                             |
-| `ActionResult<T>`  | `src/core/types/action-result.ts`             | Tipa la respuesta; se discrimina por `ok` para leer `data` o `error` (`code`, `fieldErrors`) |
-| `UpdateUserData`   | `src/core/types/users/updateUser.types.ts`    | Tipo de `data` en el caso de éxito (`userId`)                                                |
-| `UpdateUserInput`  | `src/core/schemas/users/updateUser.schema.ts` | Tipo del input del formulario (solo el tipo)                                                 |
+| Import | Ruta | Para qué |
+| ------ | ---- | -------- |
+| `updateUserAction` | `src/actions/users/updateUser.action.ts` | Envía los cambios de la cuenta |
 
-**Por qué solo esto:** el front consume la Action y los tipos de su resultado. El Servicio y el schema son del back.
-
-```tsx
-const result = await updateUserAction(input);
-
-if (!result.ok) {
-  // result.error.code, result.error.message, result.error.fieldErrors?
-  return;
-}
-
-// result.data.userId; refrescar la vista con router.refresh()
-```
+El formulario de detalle envía los campos comunes y, cuando el actor puede leer datos de socio y el usuario ya tiene una membresía, también envía sus identificadores de socio y documento. La Action y el servicio son la frontera de servidor; no se importan servicios desde componentes cliente.
 
 ## Input
 
-Actualización **parcial**: solo se modifica lo que se envía. Debe enviarse al menos un campo además de `userId`; si no, `VALIDATION_ERROR`.
+El schema es un objeto estricto y exige estos campos:
 
-| Campo                   | Tipo                      | Reglas                                                                                   | Requerido |
-| ----------------------- | ------------------------- | ---------------------------------------------------------------------------------------- | --------- |
-| `userId`                | `string`                  | UUID válido                                                                              | Sí        |
-| `name`                  | `string`                  | `trim`, 2–50                                                                             | No        |
-| `lastName`              | `string`                  | `trim`, 2–50                                                                             | No        |
-| `phone`                 | `string \| null`          | `trim`, máx. 30; vacío o `null` borra el teléfono                                        | No        |
-| `email`                 | `string`                  | `trim`, formato de email válido                                                          | No        |
-| `roles`                 | `("admin" \| "member")[]` | Si se envía: conjunto final deseado, mínimo 1, sin duplicados, solo roles activos        | No        |
-| `member`                | `object`                  | Solo válido si el conjunto final de roles incluye `member`                               | Condicional |
-| `member.memberNumber`   | `string`                  | `trim`, 1–30                                                                             | Condicional |
-| `member.documentNumber` | `string`                  | `trim`, 6–20                                                                             | Condicional |
-
-Reglas del conjunto final de roles (el enviado, o el actual si no se envía `roles`):
-
-- Si incluye `member` y la cuenta **no** tiene registro en `members`: `member.memberNumber` y `member.documentNumber` son obligatorios (criterio 6).
-- Si incluye `member` y la cuenta **ya** tiene registro: ambos campos de `member` son opcionales y se actualizan solo los enviados (criterio 7).
-- Si no incluye `member` y se envía `member`: `VALIDATION_ERROR`.
-
-Las reglas de campo reutilizan las definiciones de [`Contrato_createUser.md`](./Contrato_createUser.md) para tener una sola fuente.
+| Campo | Tipo | Reglas | Requerido |
+| ----- | ---- | ------ | --------- |
+| `userId` | `string` | UUID | Sí |
+| `email` | `string` | Recortado y con formato válido | Sí |
+| `name` | `string` | Recortado, 2–50 caracteres | Sí |
+| `lastName` | `string` | Recortado, 2–50 caracteres | Sí |
+| `phone` | `string \| null \| undefined` | Recortado, máximo 30; vacío se normaliza a `null` | No |
+| `member` | objeto | Si se envía, valida los campos siguientes | No |
+| `member.memberNumber` | `string` | Recortado, 1–30 caracteres | Con `member` |
+| `member.documentNumber` | `string` | Recortado, 6–20 caracteres | Con `member` |
 
 ```json
-{
-  "userId": "uuid",
-  "phone": null,
-  "email": "nuevo@cooperativa.test",
-  "roles": ["admin", "member"],
-  "member": { "memberNumber": "S-0001", "documentNumber": "30111222" }
-}
+{ "userId": "00000000-0000-4000-8000-000000000001", "email": "ana@example.test", "name": "Ana", "lastName": "Pérez", "phone": null }
 ```
+
+No acepta `roles`. No crea una membresía nueva ni modifica las asignaciones de rol. El formulario solo envía `member` cuando la cuenta ya tiene membresía y el actor tiene `members.manage`.
 
 ## Éxito
 
-`ActionResult<UpdateUserData>`, con `UpdateUserData = { userId: string }`
+`ActionResult<UpdateUserData>` con `id`, `email`, `name`, `lastName`, `phone` y `member` cuando se envía y se autoriza su actualización. Mensaje: `Usuario actualizado correctamente.`
 
 ```json
-{ "ok": true, "data": { "userId": "uuid" }, "message": "Usuario actualizado" }
+{ "ok": true, "data": { "id": "00000000-0000-4000-8000-000000000001", "email": "ana@example.test", "name": "Ana", "lastName": "Pérez", "phone": null }, "message": "Usuario actualizado correctamente." }
 ```
 
 ## Errores
 
-| code               | Cuándo                                                                                                                                                                                              | message                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `UNAUTHORIZED`     | No hay sesión                                                                                                                                                                                       | Necesitas iniciar sesión para continuar                  |
-| `FORBIDDEN`        | Falta `users.manage`; o se envía `roles`/`member` y falta `members.manage`                                                                                                                             | No tienes permiso para realizar esta acción              |
-| `VALIDATION_ERROR` | Falla `updateUserSchema`; o el servicio detecta que faltan `member.*` al asignar `member` a una cuenta sin registro (con `fieldErrors`)                                                             | Datos inválidos                                          |
-| `NOT_FOUND`        | No existe un perfil con ese `userId`                                                                                                                                                                | No se encontró el usuario solicitado                     |
-| `CONFLICT`         | Email ya usado en Auth; `member_number`/`document_number` ya usados por otro socio; el cambio de roles dejaría sin administradores activos; un rol no existe o está inactivo                       | Específico por causa (ver abajo)                         |
-| `INTERNAL_ERROR`   | Falla de Auth, DB o sistema (incluye fallas en la compensación)                                                                                                                                     | Error inesperado. Inténtalo de nuevo                     |
+| Código | Cuándo | HTTP (API) |
+| ------ | ------ | ---------- |
+| `VALIDATION_ERROR` | Input inválido; incluye `fieldErrors` | No aplica |
+| `UNAUTHORIZED` | No hay sesión válida | No aplica |
+| `FORBIDDEN` | Falta `users.manage` o RLS deniega una actualización | No aplica |
+| `NOT_FOUND` | Perfil inexistente o actualización sin fila | No aplica |
+| `CONFLICT` | Email o identificadores de socio duplicados | No aplica |
+| `INTERNAL_ERROR` | Error de Auth, base de datos o sistema | No aplica |
 
-Mensajes específicos de `CONFLICT`: "Ya existe un usuario con ese correo", "Ya existe un socio con ese número de socio / documento", "Debe quedar al menos un administrador activo", "Rol no disponible". En todos los casos se conservan los datos anteriores.
+```json
+{ "ok": false, "error": { "code": "CONFLICT", "message": "Ya existe un usuario registrado con ese correo electrónico.", "fieldErrors": { "email": ["Ya existe un usuario registrado con ese correo electrónico."] } } }
+```
 
-## Validación por capa
+## Validación y autorización
 
-Orden: **sesión → `users.manage` → Zod → permiso adicional → Servicio**.
+Orden: **sesión → `users.manage` → Zod → Servicio**. La Action valida `auth.getUser()`, ejecuta `has_permissions` para `users.manage` y `members.manage`, valida `updateUserSchema` y pasa el booleano `canManageMembers` al servicio. Si el input incluye `member` pero no se tiene `members.manage`, el servicio omite esa actualización; la interfaz oculta los campos al usuario sin ese permiso.
 
-- **Action:** sesión, `has_permission('users.manage')`, `updateUserSchema.safeParse`. Si el input incluye `member` o `roles`, exige además `has_permission('members.manage')`. Como `roles` representa el conjunto final, la Action no puede inferir si se quita `member` sin consultar el estado previo; exigir el permiso en todo cambio de roles evita esa ambigüedad y protege la asignación y remoción.
-- **Servicio, lecturas previas (instantánea del estado actual):** perfil (`NOT_FOUND` si no existe), email actual en Auth, roles actuales, registro de socio.
-- **Servicio, comprobaciones previas (antes de escribir nada):**
-  1. Roles pedidos existen y están activos.
-  2. Regla de `member` según el conjunto final de roles (ver Input).
-  3. `member_number`/`document_number` no usados por **otro** socio.
-  4. **Último administrador:** si el cambio quita `admin` a una cuenta que hoy es administrador activo y no queda otra cuenta con `status = 'active'` y rol `admin` activo → `CONFLICT`. Esta comprobación previa mejora el mensaje, pero la base de datos debe volver a comprobarla dentro de una operación serializada junto con la escritura.
-- **Base de datos (RLS):** `profiles_update_admin`, `user_roles_insert_admin` / `user_roles_delete_admin` (`users.manage`), `members_insert_admin` / `members_update_admin` (`members.manage`). `UNIQUE` y `CHECK` son la autoridad final ante carreras.
+El servicio lee el email actual del perfil. Si cambia, actualiza el correo en Supabase Auth con `createAdminClient()` y `email_confirm: true`. Luego actualiza nombre, apellido y teléfono en `profiles`; si se recibió `member` y está autorizado, actualiza el registro existente en `members`. RLS y constraints únicos siguen aplicándose.
 
-## Efectos en Auth y base de datos
+## Efectos secundarios y consistencia
 
-Solo se ejecuta lo que cambió respecto de la instantánea:
-
-| Paso | Dónde                     | Qué                                                                                       | Cliente               |
-| ---- | ------------------------- | ----------------------------------------------------------------------------------------- | --------------------- |
-| 1    | Auth                      | `admin.updateUserById({ email, email_confirm: true })`: cambio directo, sin confirmación  | `createAdminClient()` |
-| 2    | `profiles`                | `name`, `last_name`, `phone`                                                              | Sesión (RLS)          |
-| 3    | `user_roles`              | Borra los roles que sobran e inserta los que faltan (diferencia, no "borrar todo y reinsertar") | Sesión (RLS)     |
-| 4    | `members`                 | Inserta el registro (si faltaba) o actualiza `member_number`/`document_number`            | Sesión (RLS)          |
-
-- Quitar el rol `member` **no** borra `members` ni `invoices` (criterio 8); `members.is_active` no cambia.
-- No cambia `profiles.status` ni la contraseña (fuera de alcance).
-- El email se actualiza en Auth, que es su única fuente; no se copia a tablas públicas.
-
-## Consistencia ante fallos
-
-Auth y las tablas públicas no comparten transacción. Garantías del contrato:
-
-1. **Primero todo lo que se puede comprobar sin escribir** (comprobaciones previas). La mayoría de los conflictos se detectan antes del primer cambio.
-2. **Orden de escritura:** Auth (paso 1) primero, porque es lo más propenso a fallar por conflicto y es reversible volviendo a poner el email anterior; luego pasos 2–4.
-3. **Compensación:** ante una falla en el paso N, se revierten en orden inverso los pasos ya aplicados usando la instantánea (restaurar `members`, restaurar la diferencia de `user_roles`, restaurar campos de `profiles`, restaurar el email en Auth).
-4. **Nunca se informa éxito parcial** (criterio 10): ante cualquier falla se devuelve error y no se muestra el conjunto como aplicado.
-5. **Si la compensación falla:** `INTERNAL_ERROR` y registro en servidor de `userId`, paso fallido y paso no revertido (sin datos sensibles) para conciliación manual.
-6. **Último administrador:** la comprobación de la aplicación no es la garantía final. La escritura de roles debe participar en la misma operación serializada que el cambio de estado de cuenta; ambas deben impedir transaccionalmente dejar cero administradores activos.
-
-## Efectos secundarios
-
-- Puede modificar `auth.users` (email), `profiles`, `user_roles` y `members`.
-- Usa `createAdminClient()` solo para el email (y para restaurarlo en compensación).
-- La Action invalida la caché de las vistas de usuarios.
-- No cierra sesiones activas de la cuenta editada (fuera de alcance).
+- Puede cambiar el correo de `auth.users`, campos del perfil y, si corresponde, número/documento de socio.
+- En éxito, la Action llama a `revalidatePath("/admin/users")` y `revalidatePath(`/admin/users/${userId}`)`.
+- **Las escrituras no son atómicas y actualmente no hay compensación:** el email puede actualizarse antes de que fallen las escrituras públicas; perfil y socio se actualizan en paralelo. Un error posterior puede dejar cambios parciales aunque la Action devuelva error. No se debe documentar una garantía de rollback hasta que el servicio la implemente.
+- La Action devuelve éxito solo si todas las respuestas de escritura que comprueba son exitosas.
 
 ## Flujo
 
 ```mermaid
 sequenceDiagram
   participant Front
-  participant Action
-  participant Zod as Schema Zod
-  participant Service
-  participant Auth as Supabase Auth (admin)
+  participant Action as updateUserAction
+  participant Auth as Supabase Auth (sesión)
+  participant Zod as updateUserSchema
+  participant Service as updateUser
+  participant Admin as Supabase Auth Admin
   participant DB as Supabase DB (sesión + RLS)
-  Front->>Action: updateUserAction(input)
-  Action->>Action: validar sesión y users.manage
-  alt sin sesión o sin users.manage
-    Action-->>Front: ActionResult<UNAUTHORIZED | FORBIDDEN>
-  else autorizado
-    Action->>Zod: updateUserSchema.safeParse(input)
-    Zod-->>Action: data | fieldErrors
-    alt input inválido
-      Action-->>Front: ActionResult<VALIDATION_ERROR>
-    else input válido
-      alt input incluye roles o member y falta members.manage
-        Action-->>Front: ActionResult<FORBIDDEN>
-      else autorizado o no requiere permiso de socio
-        Action->>Service: updateUser(data)
-        Service->>DB: instantánea (perfil, roles, socio)
-        Service->>Auth: email actual (si se necesita)
-        Service->>Service: validar roles, unicidad y regla del último admin
-        Service->>Auth: actualizar email (si cambió)
-        Service->>DB: actualizar profiles, user_roles y members
-        Service-->>Service: si falla: compensar en orden inverso
-        Service-->>Action: userId | NOT_FOUND / CONFLICT / INTERNAL_ERROR
-        Action-->>Front: ActionResult<UpdateUserData>
-      end
-    end
+  Front->>Action: datos de perfil y socio
+  Action->>Auth: auth.getUser()
+  Auth-->>Action: usuario | UNAUTHORIZED | error
+  Action->>DB: has_permissions(users.manage, members.manage)
+  DB-->>Action: permisos | error
+  Action->>Zod: safeParse(input)
+  Zod-->>Action: datos | fieldErrors
+  Action->>Service: updateUser(datos, canManageMembers)
+  Service->>DB: SELECT email actual
+  opt email cambió
+    Service->>Admin: updateUserById(email)
   end
+  par actualizar datos de perfil
+    Service->>DB: UPDATE profiles
+  and si hay member autorizado
+    Service->>DB: UPDATE members
+  end
+  DB-->>Service: filas | error
+  Service-->>Action: resultado (los cambios previos no tienen rollback)
+  Action-->>Front: ActionResult<UpdateUserData>
 ```
 
-## Decisiones pendientes
+## Referencias
 
-1. **Atomicidad de las tablas públicas.** Esta ficha asume compensación en el servicio, válida con el esquema actual. Alternativa más fuerte: una función SQL `SECURITY INVOKER` que aplique los pasos 2–4 en una sola transacción (nueva migración); solo quedaría compensar el email de Auth. Es la misma decisión que en [`Contrato_createUser.md`](./Contrato_createUser.md).
-2. **Protección del último administrador ante concurrencia.** Es un requisito, no una optimización opcional. Antes de implementar, la escritura de `user_roles` y el cambio de `profiles.status` deben usar una garantía transaccional serializada común; una comprobación previa en el servicio no basta. Aplica también a [`Contrato_changeUserStatus.md`](./Contrato_changeUserStatus.md).
-3. **Acceso a facturas tras quitar el rol `member`.** `current_member_id()` (RLS) valida `members.is_active` y perfil activo, pero **no** el rol. Una cuenta a la que se le quita `member` sigue pudiendo leer sus facturas vía API si conserva `is_active = true`. La HU dice que no se elimina el registro, pero no define si debe desactivarse. Decidir si quitar el rol pone `is_active = false`, o si se ajusta `current_member_id()`.
-4. **Volver a asignar `member` a una cuenta con registro previo.** Se reutiliza el registro existente. Falta decidir si debe reactivarse `is_active` en ese momento.
-5. **Cambio de email y sesiones abiertas.** El email cambia sin confirmación; las sesiones existentes no se cierran (fuera de alcance). Confirmar que es aceptable.
+- HU: [`HU_editar_usuario.md`](../../Historias_de_usuarios/usuarios/HU_editar_usuario.md).
+- Creación de cuentas: [`Contrato_createUser.md`](./Contrato_createUser.md).
+- Catálogo de errores: [`Contrato_errors.md`](../Contrato_errors.md).

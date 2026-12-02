@@ -35,12 +35,9 @@ en almacenamiento persistente ni se incluye en logs.
 | Import             | Ruta                                          | Para qué                                                                                     |
 | ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `createUserAction` | `src/actions/users/createUser.action.ts`      | Crea la cuenta                                                                               |
-| `reissueTemporaryPasswordAction` | `src/actions/users/reissueTemporaryPassword.action.ts` | Emite una nueva contraseña temporal para una cuenta autorizada |
-| `ReissueTemporaryPasswordInput` | `src/core/schemas/users/reissueTemporaryPassword.schema.ts` | Valida el usuario objetivo |
 | `ActionResult<T>`  | `src/core/types/action-result.ts`             | Tipa la respuesta; se discrimina por `ok` para leer `data` o `error` (`code`, `fieldErrors`) |
 | `CreateUserData`   | `src/core/types/users/createUser.types.ts`    | Tipo de `data` en el caso de éxito (`userId`, `temporaryPassword`)                           |
 | `CreateUserInput`  | `src/core/schemas/users/createUser.schema.ts` | Tipo del input del formulario (solo el tipo)                                                 |
-| `ReissueTemporaryPasswordData` | `src/core/types/users/reissueTemporaryPassword.types.ts` | Datos de la nueva contraseña temporal |
 
 **Por qué solo esto:** el front consume la Action y los tipos de su resultado. El Servicio es del back y no se importa en componentes cliente.
 
@@ -114,24 +111,9 @@ No se reciben números, períodos ni archivos de factura.
 
 La contraseña temporal solo existe en esta respuesta. No se persiste en ninguna tabla ni se
 registra en logs. No se puede recuperar la contraseña emitida anteriormente; si se pierde, se
-genera otra mediante la operación de reemisión.
+solicita una nueva mediante la operación de reemisión.
 
-## Reemisión de contraseña temporal
-
-`reissueTemporaryPasswordAction({ userId })` devuelve un nuevo `temporaryPassword` una sola vez.
-Solo puede usarla un administrador con `users.manage` y el permiso del rol objetivo (`roles.manage`
-para `admin`, `members.manage` para `member`; si una cuenta heredada tiene ambos, requiere ambos).
-No permite reemitir la propia contraseña ni operar sobre cuentas inactivas o que ya completaron el
-cambio obligatorio. La reemisión genera otra clave aleatoria, obliga nuevamente al cambio y no
-consulta ni devuelve la clave anterior.
-
-Si una etapa falla, el perfil conserva `must_change_password = true`; el usuario no recupera acceso
-a los datos protegidos. El administrador puede solicitar otra reemisión.
-
-La Action devuelve `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` o `INTERNAL_ERROR`;
-un `userId` inválido devuelve `VALIDATION_ERROR` con `fieldErrors`. La reemisión no se permite
-para una cuenta inactiva, una cuenta cuyo cambio obligatorio ya se completó ni la propia cuenta
-del administrador.
+La reemisión posterior de una clave temporal está documentada por separado en [`Contrato_reissueTemporaryPassword.md`](./Contrato_reissueTemporaryPassword.md) y [`HU-USUARIOS-006`](../../Historias_de_usuarios/usuarios/HU_reemitir_contrasena_temporal.md).
 
 ## Errores
 
@@ -145,6 +127,10 @@ del administrador.
 
 `fieldErrors` solo con `VALIDATION_ERROR`. En `CONFLICT` el mensaje específico indica qué dato choca, sin devolver el valor de otras cuentas.
 
+
+```json
+{ "ok": false, "error": { "code": "INTERNAL_ERROR", "message": "Error inesperado. Inténtalo de nuevo" } }
+```
 ## Validación por capa
 
 Orden: **sesión → `users.manage` → Zod → permiso según rol → Servicio**.

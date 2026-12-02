@@ -6,7 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "tsc -p tsconfig.test.json && node --test .test-dist/core/services/users/temporaryPassword.test.js",
+    "test": "pnpm run test:unit",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check:full": "pnpm run check && pnpm run build"
+  },
+  "engines": {
+    "node": ">=20.9.0",
+    "pnpm": "12.11.2"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

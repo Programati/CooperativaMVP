@@ -18,6 +18,10 @@ su servicio se documenta por separado, aunque participa en la protección del fl
 - [`HU-AUTH-002 — Cerrar sesión`](../../Historias_de_usuarios/auth/HU_cerrar_sesion.md)
 - [`HU-AUTH-003 — Cambiar contraseña temporal`](../../Historias_de_usuarios/auth/HU_cambiar_contrasena_temporal.md)
 
+## Catálogo de errores
+
+Las operaciones usan los códigos y reglas de [`Contrato_errors.md`](../Contrato_errors.md).
+
 ## Alcance
 
 - Inicio de sesión para cuentas activas con rol `admin` o `member`.
@@ -32,4 +36,4 @@ su servicio se documenta por separado, aunque participa en la protección del fl
 - Servicios: [`signIn.service.ts`](../../../src/core/services/auth/signIn.service.ts) y [`signOut.service.ts`](../../../src/core/services/auth/signOut.service.ts).
 - El cierre usa `auth.signOut({ scope: "local" })`.
 - El estado de verificación de los criterios se sigue en cada HU; aún está pendiente de completar.
-- El cambio obligatorio requiere actualizar la protección de rutas y las políticas RLS antes de implementarse.
+- El cambio obligatorio está implementado en `changeTemporaryPasswordAction`, `getCurrentUser` y la protección de rutas; las HUs enlazadas mantienen el estado de verificación de extremo a extremo.

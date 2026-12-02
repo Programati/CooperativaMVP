@@ -100,6 +100,10 @@ type UserListItem = {
 
 No hay `NOT_FOUND` ni `CONFLICT`. `fieldErrors` solo con `VALIDATION_ERROR`.
 
+
+```json
+{ "ok": false, "error": { "code": "INTERNAL_ERROR", "message": "Error inesperado. Inténtalo de nuevo" } }
+```
 ## Validación por capa
 
 Orden: **sesión → permiso → Zod → Servicio**.

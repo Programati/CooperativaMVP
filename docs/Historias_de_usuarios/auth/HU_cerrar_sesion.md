@@ -33,7 +33,8 @@ Como **usuario con una sesión abierta**, quiero **cerrarla desde la aplicación
 
 ## Referencias
 
-- Contrato: [`Contrato_signOut.md`](../../Contractos/auth/Contrato_signOut.md).
+- Contrato: [`Contrato_signOut.md`](../../Contratos/auth/Contrato_signOut.md).
+- Módulo auth: [`Contrato_auth.md`](../../Contratos/auth/Contrato_auth.md).
 - Action: [`logout.action.ts`](../../../src/actions/auth/logout.action.ts).
 - Servicio: [`signOut.service.ts`](../../../src/core/services/auth/signOut.service.ts) (`SignOutResult`).
 - Tipo de respuesta y errores: [`action-result.ts`](../../../src/core/types/action-result.ts) (`ActionResult<null>`, `ErrorCode`).

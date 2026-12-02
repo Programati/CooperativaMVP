@@ -32,24 +32,32 @@ son la autoridad final ante solicitudes simultáneas.
 | Operación | Action | Permiso | Contrato |
 | --------- | ------ | ------- | -------- |
 | Buscar socios para registrar factura | `searchInvoiceMembersAction` | `invoices.manage` | [`Contrato_searchInvoiceMembers.md`](./Contrato_searchInvoiceMembers.md) |
-| Extraer datos del PDF | `extractInvoicePdfAction` | `invoices.manage` | [`Contrato_createInvoice.md`](./Contrato_createInvoice.md#extracción-de-datos-del-pdf) |
+| Extraer datos del PDF | `extractInvoicePdfAction` | `invoices.manage` | [`Contrato_extractInvoicePdf.md`](./Contrato_extractInvoicePdf.md) |
 | Registrar factura y PDF | `createInvoiceAction` | `invoices.manage` | [`Contrato_createInvoice.md`](./Contrato_createInvoice.md) |
 | Consultar factura por número exacto | `getAdminInvoiceByNumberAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md) |
-| Cambiar estado de pago | `updateInvoicePaymentStatusAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#actualización-del-estado-de-pago) |
-| Descargar factura administrativa | `getAdminInvoiceDownloadUrlAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#descarga) |
-| Eliminar factura y PDF | `deleteInvoiceAction` | `invoices.manage` | [`Contrato_consultar_factura.md`](./Contrato_consultar_factura.md#eliminación) |
-| Descargar factura del socio | `downloadMemberInvoiceAction` | Sesión y RLS de la membresía | Este contrato, sección [Descarga del socio](#descarga-del-socio) |
+| Cambiar estado de pago | `updateInvoicePaymentStatusAction` | `invoices.manage` | [`Contrato_updateInvoicePaymentStatus.md`](./Contrato_updateInvoicePaymentStatus.md) |
+| Descargar factura administrativa | `getAdminInvoiceDownloadUrlAction` | `invoices.manage` | [`Contrato_downloadAdminInvoice.md`](./Contrato_downloadAdminInvoice.md) |
+| Eliminar factura y PDF | `deleteInvoiceAction` | `invoices.manage` | [`Contrato_deleteInvoice.md`](./Contrato_deleteInvoice.md) |
+| Consultar historial del socio | `getMemberInvoicesAction` | Sesión y RLS de la membresía | [`Contrato_getMemberInvoices.md`](./Contrato_getMemberInvoices.md) |
+| Descargar factura del socio | `downloadMemberInvoiceAction` | Sesión y RLS de la membresía | [`Contrato_downloadMemberInvoice.md`](./Contrato_downloadMemberInvoice.md) |
 
-## Descarga del socio
+## Historias del módulo
 
-`downloadMemberInvoiceAction(invoiceId)` valida la sesión y consulta la factura con el cliente
-autenticado, por lo que RLS limita el acceso a la membresía correspondiente. Devuelve una URL
-firmada de 60 segundos en lugar de redirigir la navegación de Next.js al archivo. El navegador
-inicia la descarga directamente desde el cliente; así la transición de la página no queda pendiente
-después de descargar un PDF. Los errores se muestran junto al botón de la factura.
+- [`HU-FACTURAS-001 — Registrar factura`](../../Historias_de_usuarios/facturas/HU_registrar_factura.md).
+- [`HU-FACTURAS-002 — Consultar y gestionar factura`](../../Historias_de_usuarios/facturas/HU_consultar_factura.md).
+- [`HU-FACTURAS-003 — Eliminar factura`](../../Historias_de_usuarios/facturas/HU_eliminar_factura.md).
+- [`HU-FACTURAS-004 — Consultar y descargar mis facturas`](../../Historias_de_usuarios/facturas/HU_portal_facturas.md).
 
 ## Referencias
 
 - Modelo y constraints: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
 - RLS y bucket: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
 - Auditoría: [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
+
+## Errores
+
+Los códigos y mensajes siguen el [catálogo de errores](../Contrato_errors.md).
+
+```json
+{ "ok": false, "error": { "code": "INTERNAL_ERROR", "message": "Error inesperado. Inténtalo de nuevo" } }
+```

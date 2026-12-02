@@ -50,6 +50,10 @@ Es idempotente: sin sesión activa también devuelve éxito.
 No hay `VALIDATION_ERROR`, `UNAUTHORIZED` ni `FORBIDDEN`: debe poder cerrar sesión incluso una cuenta sin acceso (ej. `pendiente@cooperativa.test`).
 El mensaje `INTERNAL_ERROR` se toma de `src/core/errors/action-error-messages.ts`. La Action no traduce el error a HTTP.
 
+
+```json
+{ "ok": false, "error": { "code": "INTERNAL_ERROR", "message": "Error inesperado. Inténtalo de nuevo" } }
+```
 ## Validación por capa
 
 - **Zod:** no aplica.

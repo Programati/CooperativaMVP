@@ -2,9 +2,9 @@
 
 > Estado: Borrador | Implementada | Parcial (ver "Alcance actual y pendientes")
 
-Copiar a `docs/historias_de_usuario/<modulo>/HU_<verbo>_<entidad>.md`. Una HU describe una operación.
-Revisá la sección 2.2 de la [Guía de desarrollo](../Guia_de_desarrollo_de_funcionalidades.md) antes
-de darla por cerrada.
+Guardar en `docs/Historias_de_usuarios/<modulo>/HU_<verbo>_<entidad>.md`. Una HU describe una
+operación. Escribe criterios de aceptación observables y verificables, y enlaza los contratos y
+modelos de datos que definen su comportamiento.
 
 ## Historia
 
@@ -32,8 +32,8 @@ Como **[tipo de usuario]**, quiero **[acción]**, para **[beneficio]**.
 
 ## Referencias
 
-- Contrato: [`Contract_<actionName>`](../../contracts/<modulo>/Contract_<actionName>.md).
-- Modelo de datos: [`Model_<tabla>`](../../database/model/Model_<tabla>.md).
+- Contrato: [`Contrato_<actionName>`](../../Contratos/<modulo>/Contrato_<actionName>.md).
+- Modelo de datos: enlaza la migración o el contrato del módulo que define la entidad y sus reglas.
 - HU relacionadas:
 
 ## Verificación

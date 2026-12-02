@@ -68,6 +68,10 @@ Mensaje: "Cuenta dada de baja" o "Cuenta dada de alta". La operación es **idemp
 
 `fieldErrors` solo con `VALIDATION_ERROR`. En todos los errores previos a la escritura el estado no cambia.
 
+
+```json
+{ "ok": false, "error": { "code": "INTERNAL_ERROR", "message": "Error inesperado. Inténtalo de nuevo" } }
+```
 ## Validación por capa
 
 Orden: **sesión → permiso → Zod → Servicio**.

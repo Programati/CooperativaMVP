@@ -8,8 +8,9 @@
 | Permiso         | Sesión activa y permiso `categories.manage`                                   |
 | Equivalente API | Planificado: `POST /api/categories → 201` (Route Handler aún no implementado) |
 
-La función exportada actualmente es `createCategoryAction`. El actor y los criterios funcionales
-están en la [Historia de Usuario](../../historias_de_usuario/categories/HU_crear_categoria.md).
+La función exportada en este ejemplo es `createCategoryAction`. La historia y las rutas de este
+módulo son ilustrativas y no forman parte de los módulos implementados en este repositorio. Los
+códigos HTTP documentan un Route Handler planificado, no el retorno de la Server Action.
 Los códigos HTTP de esta ficha describen el Route Handler planificado; la Server Action no devuelve
 códigos HTTP.
 

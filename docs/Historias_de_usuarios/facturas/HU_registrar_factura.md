@@ -50,8 +50,7 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 
 ## Fuera de alcance
 
-- Consulta y eliminación administrativa (cubiertas por
-  [`HU-FACTURAS-002`](./HU_consultar_factura.md)) y edición de facturas.
+- Consulta y gestión administrativa (HU-FACTURAS-002), eliminación administrativa (HU-FACTURAS-003), e historial/descarga del socio (HU-FACTURAS-004); edición de facturas.
 - Generación del PDF, procesamiento o conciliación automática de pagos, y notificaciones.
 - OCR de PDFs escaneados como imágenes.
 - Cambio de los estados de cuenta o membresía del socio.
@@ -73,7 +72,10 @@ archivo PDF**, para **que el socio pueda consultar y descargar el comprobante de
 
 ## Referencias
 
-- Contrato: [`Contrato_createInvoice.md`](../../Contratos/invoices/Contrato_createInvoice.md).
+- Historias relacionadas: HU-FACTURAS-002 [consulta y gestión](./HU_consultar_factura.md), HU-FACTURAS-003 [eliminación](./HU_eliminar_factura.md) y HU-FACTURAS-004 [portal del socio](./HU_portal_facturas.md).
+
+- Contrato de registro: [`Contrato_createInvoice.md`](../../Contratos/invoices/Contrato_createInvoice.md).
+- Extracción del PDF: [`Contrato_extractInvoicePdf.md`](../../Contratos/invoices/Contrato_extractInvoicePdf.md).
 - Búsqueda de socios: [`Contrato_searchInvoiceMembers.md`](../../Contratos/invoices/Contrato_searchInvoiceMembers.md).
 - Esquema y restricciones: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
 - Persistencia del monto: [`add_invoice_amount`](../../../supabase/migrations/20261201000000_add_invoice_amount.sql).

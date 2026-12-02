@@ -30,7 +30,7 @@ Como **socio o administrador con una cuenta habilitada**, quiero **iniciar sesi�
 - **Permiso actual:** público para enviar credenciales; perfiles activos con rol activo pueden acceder, y perfiles pendientes con cambio obligatorio solo pueden completar ese cambio.
 - **Permiso previsto:** igual al actual; las cuentas las provisiona el administrador.
 - **Implementado:** `signInAction` valida el input, autentica con Supabase, comprueba el estado del perfil y los roles activos, devuelve `redirectTo` y cierra la sesión local si falla una comprobación posterior a la autenticación. La cuenta nueva permanece `pending` hasta cambiar la contraseña.
-- **Pendiente:** registrar pruebas para cada criterio, incluyendo cuenta pendiente/inactiva, sin rol, con ambos roles y con cambio obligatorio pendiente. Integrar la redirección al flujo de cambio temporal.
+- **Pendiente:** registrar pruebas para cada criterio, incluyendo cuenta pendiente/inactiva, sin rol, con ambos roles y con cambio obligatorio pendiente. Verificar la redirección y el bloqueo mientras el cambio temporal está pendiente.
 
 ## Decisiones pendientes
 
@@ -38,7 +38,8 @@ Como **socio o administrador con una cuenta habilitada**, quiero **iniciar sesi�
 
 ## Referencias
 
-- Contrato: [`Contrato_signIn.md`](../../Contractos/auth/Contrato_signIn.md).
+- Contrato: [`Contrato_signIn.md`](../../Contratos/auth/Contrato_signIn.md).
+- Módulo auth: [`Contrato_auth.md`](../../Contratos/auth/Contrato_auth.md).
 - Action: [`login.action.ts`](../../../src/actions/auth/login.action.ts).
 - Schema y tipo de input: [`auth.schema.ts`](../../../src/core/schemas/auth/auth.schema.ts) (`signInSchema`, `SignInInput`).
 - Servicio: [`signIn.service.ts`](../../../src/core/services/auth/signIn.service.ts).
@@ -59,4 +60,4 @@ Como **socio o administrador con una cuenta habilitada**, quiero **iniciar sesi�
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–8      | Pendiente de registrar pruebas por escenario | Pendiente | — |
+| 1–9      | Pendiente de registrar pruebas por escenario | Pendiente | — |

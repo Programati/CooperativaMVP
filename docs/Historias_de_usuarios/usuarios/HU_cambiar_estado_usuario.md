@@ -1,6 +1,6 @@
 # HU-USUARIOS-005 — Activar o desactivar usuario
 
-> Estado: Borrador
+> Estado: Parcialmente implementado; pendiente validación con Supabase.
 
 ## Historia
 
@@ -38,7 +38,8 @@ Como **administrador**, quiero **activar o desactivar una cuenta sin eliminar su
 
 ## Referencias
 
-- Contrato: [`Contrato_changeUserStatus.md`](../../Contractos/users/Contrato_changeUserStatus.md).
+- Contrato: [`Contrato_changeUserStatus.md`](../../Contratos/users/Contrato_changeUserStatus.md).
+- Módulo: [`Contrato_users.md`](../../Contratos/users/Contrato_users.md).
 - Estado del perfil y relación con socios: [`tables_and_constraints`](../../../supabase/migrations/20261126031431_tables_and_constraints.sql).
 - Protección actual del estado: [`functions_and_procedures`](../../../supabase/migrations/20261126031434_functions_and_procedures.sql) y [`triggers`](../../../supabase/migrations/20261126031436_triggers.sql).
 - Políticas de estado y permisos: [`rls_policies`](../../../supabase/migrations/20261126031439_rls_policies.sql).
@@ -48,4 +49,4 @@ Como **administrador**, quiero **activar o desactivar una cuenta sin eliminar su
 
 | Criterio | Cómo se verificó | Resultado | Fecha |
 | -------- | ---------------- | --------- | ----- |
-| 1–10     | Pendiente de aplicación de migración y pruebas por escenario | Pendiente | — |
+| 1–10     | Action, servicio y flujo de confirmación implementados; pendiente validar la migración y los escenarios con Supabase | Parcial | — |

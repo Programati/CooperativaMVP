@@ -67,6 +67,10 @@ La ruta del cambio obligatorio es `/cambiar-contrasena`. Si la marca no está pe
 
 No hay `NOT_FOUND` ni `CONFLICT`. En `VALIDATION_ERROR`, la contraseña no cambia y la obligación permanece activa (criterio 6). Ante cualquier error, **no** se permite el acceso al portal (criterio 7). Los mensajes y `fieldErrors` nunca incluyen la contraseña.
 
+
+```json
+{ "ok": false, "error": { "code": "INTERNAL_ERROR", "message": "Error inesperado. Inténtalo de nuevo" } }
+```
 ## Validación por capa
 
 Orden: **sesión → estado de cambio obligatorio → Zod → Servicio**. Se verifica el estado antes de Zod porque determina si la persona está autorizada a usar la operación.

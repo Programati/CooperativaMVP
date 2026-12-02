@@ -1,28 +1,59 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Instrucciones del proyecto
 
-## This is NOT the Next.js you know
+## Next.js
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+Este proyecto usa una versión de Next.js con cambios incompatibles con convenciones anteriores.
+Antes de modificar código Next.js, consulta la guía pertinente en
+`node_modules/next/dist/docs/`, resolviendo la ruta desde este repositorio. Sigue sus avisos de
+deprecación y contrasta la solución con las mejores prácticas vigentes en la documentación oficial
+de Next.js (`https://nextjs.org/docs`); no uses APIs ni técnicas obsoletas si la documentación
+actual ofrece una alternativa compatible. El bloque administrado por `next dev` se genera desde
+`node_modules/next/dist/server/lib/generate-agent-files.js`; no lo elimines del diff porque se
+volverá a generar.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+## Stack y arquitectura
 
-<!-- END:nextjs-agent-rules -->
+- Antes de agregar dependencias, elegir una tecnología o cambiar la arquitectura, consulta el
+  [stack tecnológico](docs/STACK.md) y mantén el alcance simple del MVP.
 
-## Project UI skill
+## Base de datos y Supabase
 
-For frontend work in this repository, read and follow `.agents/skills/shadcn/SKILL.md`. Respect the project's `components.json` configuration and inspect existing components before adding or updating them.
+- Antes de crear o modificar migraciones, funciones, triggers, permisos, datos iniciales, tipos de
+  base de datos o ejecutar comandos de Supabase CLI, sigue la [guía de Supabase CLI y base de datos](docs/supabase-cli.md).
+- Revisa el destino y previsualiza cambios remotos antes de aplicarlos; trabaja primero en una base
+  local o de desarrollo.
 
-## Navigation and loading UX
+## Interfaz
 
-- For interactive GET forms that update search params on the current page (for example filters and searches), use Next.js client-side navigation instead of a native form submission that reloads the whole document. Prefer `Form` from `next/form` with a string `action`; do not pass `method`, since it overrides the component's client-navigation behavior.
-- Keep the URL as the source of truth when filters should be shareable or survive refresh. Continue validating params, checking authorization, and loading protected data on the server; smoother navigation must not move security-sensitive work to the client.
-- Show immediate pending feedback for slower submissions with `useFormStatus` and the project's Spinner/Button patterns, and provide an appropriate loading fallback for server-rendered results. Client-side navigation improves perceived continuity, but does not replace optimizing slow server or database work.
-- Use `next/link` for links and reserve `useRouter` for programmatic navigation.
+- Para trabajo de frontend, lee y sigue la [skill local de shadcn](.agents/skills/shadcn/SKILL.md).
+- Respeta `components.json` e inspecciona los componentes existentes antes de agregar o modificar
+  componentes.
+- En formularios GET interactivos que actualizan los parámetros de búsqueda de la página actual,
+  usa navegación cliente. Prefiere `Form` de `next/form` con `action` de tipo string; no pases
+  `method`, porque reemplaza el comportamiento de navegación cliente.
+- Mantén la URL como fuente de verdad para filtros compartibles o persistentes. Valida parámetros,
+  autorización y datos protegidos en el servidor.
+- Muestra feedback de espera con `useFormStatus` y los patrones Spinner/Button del proyecto, y usa un
+  fallback apropiado para resultados renderizados en servidor.
+- Usa `next/link` para enlaces y reserva `useRouter` para navegación programática.
+- Presenta errores de validación junto al campo con el patrón `Field` (`data-invalid` y
+  `aria-invalid`). Los errores generales van en un mensaje visible del formulario, no en un toast.
+- Usa Sonner para confirmaciones breves de acciones exitosas; deja los detalles importantes visibles
+  en la página y evita duplicarlos en un toast.
+- Al navegar fuera de un formulario, limpia errores con `useLayoutEffect` de limpieza o con
+  `useResetFormStateOnNavigation`. Conserva borradores salvo que el flujo requiera reiniciarlos y
+  limpia datos sensibles cuando corresponda.
 
-## Form feedback and notifications
+## Documentación funcional
 
-- Show field-specific validation errors next to the relevant inputs, using the project's `Field` validation pattern (`data-invalid` and `aria-invalid`).
-- Show submission errors that do not belong to one field as a visible form-level message, not a toast. For authentication failures, use generic wording that does not reveal whether an account exists or which credential was incorrect.
-- Use Sonner toasts for brief, non-blocking confirmations after successful actions, such as a welcome message after login.
-- Keep important or actionable success details visible in the page. Avoid duplicating the same information in both a persistent success state and a toast.
-- Clear field-level and form-level errors when a form page is navigated away from. With Cache Components, pages can retain state while hidden, so use a `useLayoutEffect` cleanup (or the shared `useResetFormStateOnNavigation` hook) rather than relying on unmounts or pathname keys. Preserve draft values unless the flow requires resetting them; clear sensitive values when appropriate.
+Usa las guías y plantillas del área correspondiente antes de crear o modificar documentación:
+
+### Contratos de Actions
+
+- Sigue la [Guía de contratos](docs/Contratos/Guia_Contrato.md). La guía enlaza la plantilla, el
+  ejemplo y el contrato de errores.
+
+### Historias de usuario
+
+- Usa la [Plantilla de historias de usuario](docs/Historias_de_usuarios/HU_template.md) como
+  estructura para nuevas historias y para revisar historias existentes.

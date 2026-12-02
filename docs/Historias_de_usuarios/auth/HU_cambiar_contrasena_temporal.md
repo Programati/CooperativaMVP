@@ -29,15 +29,15 @@ Como **usuario que recibió una contraseña temporal**, quiero **definir mi prop
 - **Permiso actual:** usuario autenticado con perfil `pending` o `active` y cambio obligatorio pendiente; solo puede actualizar su propia contraseña.
 - **Permiso previsto:** igual al actual.
 - **Implementado:** Action, schema y service para cambiar la clave; formulario y ruta `/cambiar-contrasena`; login y layouts bloquean el acceso a `/admin` y `/portal` hasta completar el cambio; RLS mantiene protegidos los datos de negocio.
-- **Pendiente:** validar el flujo completo contra Supabase y completar la reemisión desde la futura lista de usuarios.
+- **Pendiente:** validar el flujo completo contra Supabase. La reemisión de claves temporales se gestiona por separado en [`HU_reemitir_contrasena_temporal.md`](../usuarios/HU_reemitir_contrasena_temporal.md).
 
 ## Decisiones pendientes
 
-- Completar la interfaz para reemitir una contraseña temporal desde el listado de usuarios.
 
 ## Referencias
 
-- Contrato: [`Contrato_changeTemporaryPassword.md`](../../Contractos/users/Contrato_changeTemporaryPassword.md).
+- Contrato: [`Contrato_changeTemporaryPassword.md`](../../Contratos/users/Contrato_changeTemporaryPassword.md).
+- Módulo auth: [`Contrato_auth.md`](../../Contratos/auth/Contrato_auth.md).
 - HU relacionada: [`HU_crear_usuario.md`](../usuarios/HU_crear_usuario.md).
 - HU de inicio de sesión: [`HU_iniciar_sesion.md`](./HU_iniciar_sesion.md).
 - Tipos de resultado y errores: [`action-result.ts`](../../../src/core/types/action-result.ts).
