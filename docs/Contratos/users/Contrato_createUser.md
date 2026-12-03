@@ -9,6 +9,10 @@
 | Permiso    | `users.manage`; además `roles.manage` para `admin` o `members.manage` para `member` |
 | Transporte | Server Action; no existe un Route Handler equivalente                               |
 
+La estructura interna del servicio se organiza según las responsabilidades descritas en
+[Stack tecnológico — organización de flujos](../../STACK.md#organización-de-flujos); esta separación no cambia
+el contrato observable de la Action.
+
 ## Sección del front
 
 Un único formulario en **Administración → Usuarios → Crear usuario** sirve para dar de alta

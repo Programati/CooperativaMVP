@@ -28,6 +28,24 @@ confirma que resuelve una necesidad que el stack existente no cubre.
 - Next.js `16.4.6`, App Router, React y React DOM `19.3.0`.
 - Next.js usa Server Components para las páginas y lecturas iniciales; usa Server Actions para las
   mutaciones y operaciones del servidor. La lógica de negocio vive en `src/core/services/`.
+
+### Organización de flujos
+
+- Los servicios de aplicación coordinan el caso de uso y delegan responsabilidades con lógica
+  propia —por ejemplo, validación específica, provisión, reconciliación o compensación— en helpers
+  enfocados. En formularios complejos, el componente principal coordina el estado y el envío; los
+  campos y procesos independientes, como la búsqueda o extracción de archivos, pueden vivir en
+  componentes o hooks separados.
+- Esta separación se usa cuando hace más claro el flujo o permite entender y probar una tarea por
+  separado; **no es una regla de crear un archivo por función ni de reducir líneas por sí mismo**.
+  Mantenerlo junto es preferible cuando extraerlo no aporta claridad.
+- Ejemplos actuales: `src/core/services/users/createUser.service.ts` coordina `validateRole`,
+  `checkMemberConflicts`, `createAuthUser`, `provisionUser`, `reconcileProvisionState` y
+  `compensateAuthUser`; `src/features/admin/components/create-invoice-form.tsx` coordina el estado
+  del formulario, `MemberSearchField`, `MemberSearchResults`, `InvoiceFields` y `FileUploadField`
+  presentan sus campos, y `src/features/admin/invoices/hooks/usePdfExtraction.ts` gestiona
+  extracción y verificación del PDF. Los contratos documentan el comportamiento observable; esta
+  guía explica la organización interna y sus motivos.
 - Next.js `next/font/google` carga la tipografía Geist. `next-themes` conecta el tema de interfaz.
 - Alias de TypeScript: `@/*` apunta a `src/*`.
 - Despliegue configurado para Vercel en `vercel.json` (`framework: nextjs`).

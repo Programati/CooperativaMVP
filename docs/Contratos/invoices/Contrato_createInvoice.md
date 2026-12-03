@@ -10,6 +10,11 @@
 | Permiso    | `invoices.manage` |
 | Transporte | Server Action; no existe un Route Handler equivalente |
 
+El formulario delega campos y extracción/verificación del PDF en componentes y un hook para mantener
+su responsabilidad de coordinación legible. La convención y el motivo se explican en
+[Stack tecnológico — organización de flujos](../../STACK.md#organización-de-flujos); esto no cambia el
+contrato observable de registro.
+
 ## Uso desde el front
 
 Formulario en **Administración → Facturas → Registrar factura**. Envía los campos mediante
