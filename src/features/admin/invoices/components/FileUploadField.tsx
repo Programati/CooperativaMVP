@@ -54,6 +54,7 @@ export function FileUploadField({
         <Button
           type="button"
           variant="outline"
+          className="w-full sm:w-auto"
           disabled={isFormBusy}
           aria-label={
             selectedFile ? "Cambiar archivo PDF" : "Seleccionar archivo PDF"

@@ -1,4 +1,4 @@
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { FloppyDiskIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { UserDetail } from "@/core/types/users/getUser.types";
 import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
+import { useFocusFirstInvalidField } from "@/hooks/use-focus-first-invalid-field";
 
 type UserProfileFormProps = {
   user: UserDetail;
@@ -35,6 +36,8 @@ export function UserProfileForm({
 }: UserProfileFormProps) {
   const [isPendingUpdate, startUpdateTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstInvalidField(formRef, Object.keys(fieldErrors).length > 0);
   const [email, setEmail] = useState(user.email);
   const [name, setName] = useState(user.name);
   const [lastName, setLastName] = useState(user.lastName);
@@ -94,7 +97,7 @@ export function UserProfileForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-6">
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(fieldErrors.name?.length) || undefined}>

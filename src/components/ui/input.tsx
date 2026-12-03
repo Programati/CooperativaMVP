@@ -1,8 +1,13 @@
 import * as React from "react"
 import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cn } from "cn"
+import { FieldErrorIdContext } from "@/components/ui/field-context"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  const errorId = React.useContext(FieldErrorIdContext)
+  const describedBy = [props["aria-describedby"], props["aria-invalid"] ? errorId : undefined]
+    .filter(Boolean)
+    .join(" ") || undefined
   return (
     <InputPrimitive
       type={type}
@@ -12,6 +17,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         className
       )}
       {...props}
+      aria-describedby={describedBy}
     />
   )
 }

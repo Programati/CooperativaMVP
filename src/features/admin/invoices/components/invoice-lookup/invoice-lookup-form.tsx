@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { SubmitEvent } from "react";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 
@@ -34,6 +35,13 @@ export function InvoiceLookupForm({
   onInvoiceNumberChange,
   onSubmit,
 }: InvoiceLookupFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!searchError) return;
+    const frame = requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>("[aria-invalid='true']")?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [searchError]);
+
   return (
     <Card>
       <CardHeader>
@@ -43,7 +51,7 @@ export function InvoiceLookupForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={onSubmit} noValidate>
+        <form ref={formRef} onSubmit={onSubmit} noValidate>
           <FieldGroup className="max-w-3xl sm:flex-row sm:items-end">
             <Field data-invalid={Boolean(searchError)} className="flex-1">
               <FieldLabel htmlFor="invoice-lookup-number">

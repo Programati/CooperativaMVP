@@ -33,7 +33,7 @@ async function ChangePasswordGate() {
       <CardHeader>
         <div className="flex items-center gap-2">
           <LockKeyIcon aria-hidden="true" className="size-4" weight="regular" />
-          <CardTitle>Cambia tu contraseña</CardTitle>
+          <CardTitle as="h1">Cambia tu contraseña</CardTitle>
         </div>
         <CardDescription>
           Por seguridad, la contraseña temporal debe reemplazarse antes de

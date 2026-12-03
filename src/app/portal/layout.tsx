@@ -23,9 +23,12 @@ async function PortalGuard({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring">
+        Saltar al contenido principal
+      </a>
       <MemberSidebar userName={`${user.name} ${user.lastName}`} />
       <div className="ml-14 flex min-w-0 flex-1 flex-col md:ml-0">
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
         <AppFooter />
       </div>
     </div>
@@ -46,7 +49,7 @@ function PortalFallback() {
           ))}
         </div>
       </aside>
-      <main className="ml-14 min-w-0 flex-1 p-4 sm:p-6 lg:p-8 md:ml-0">
+      <main id="main-content" tabIndex={-1} className="ml-14 min-w-0 flex-1 p-4 sm:p-6 lg:p-8 md:ml-0">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="mt-2 h-4 w-96 max-w-full" />
         <div className="mt-6 grid gap-4 sm:grid-cols-2">

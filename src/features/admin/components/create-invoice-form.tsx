@@ -19,6 +19,7 @@ import { InvoiceFields } from "@/features/admin/invoices/components/InvoiceField
 import { MemberSearchField } from "@/features/admin/invoices/components/MemberSearchField";
 import { usePdfExtraction } from "@/features/admin/invoices/hooks/usePdfExtraction";
 import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
+import { useFocusFirstInvalidField } from "@/hooks/use-focus-first-invalid-field";
 
 type CreateInvoiceFormProps = { viewerId: string };
 
@@ -35,6 +36,7 @@ function formatAmount(amount: number) {
 export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const formErrorRef = useRef<HTMLDivElement>(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedMember, setSelectedMember] = useState<InvoiceMemberSearchResult | null>(null);
@@ -44,6 +46,7 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const [amount, setAmount] = useState("");
   const [isPaid, setIsPaid] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  useFocusFirstInvalidField(formRef, Object.keys(fieldErrors).length > 0);
   const [formError, setFormError] = useState<string | null>(null);
   const [createdInvoice, setCreatedInvoice] = useState<CreateInvoiceData | null>(null);
   const [createdMemberNumber, setCreatedMemberNumber] = useState<string | null>(null);
@@ -62,6 +65,12 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
     return () => window.clearTimeout(timeoutId);
   }, [memberSearch]);
 
+  useEffect(() => {
+    if (!formError) return;
+    formErrorRef.current?.focus();
+    formErrorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [formError]);
+
   function clearFieldError(field: string) {
     setFieldErrors((current) => {
       const next = { ...current };
@@ -69,6 +78,24 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
       return next;
     });
     setFormError(null);
+  }
+
+  function clearForm() {
+    formRef.current?.reset();
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setMemberSearch("");
+    setDebouncedSearch("");
+    setSelectedMember(null);
+    setSelectedFile(null);
+    setInvoiceNumber("");
+    setPeriod("");
+    setAmount("");
+    setIsPaid(false);
+    setFieldErrors({});
+    setFormError(null);
+    setCreatedInvoice(null);
+    setCreatedMemberNumber(null);
+    setFeedback(null);
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -153,20 +180,14 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
   const displayedFormError = formError ?? fieldErrors._form?.[0];
 
   return (
-    <Card>
+    <Card className="min-w-0 w-full">
       <CardHeader>
         <CardTitle>Datos de la factura</CardTitle>
         <CardDescription>Selecciona un socio, indica el número y el período, y adjunta el PDF.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="min-w-0">
         <form ref={formRef} id="create-invoice-form" onSubmit={handleSubmit} noValidate aria-busy={isFormBusy}>
           <FieldGroup className="gap-6">
-            {displayedFormError && (
-              <Alert variant="destructive">
-                <AlertTitle>No se pudo registrar la factura</AlertTitle>
-                <AlertDescription>{displayedFormError}</AlertDescription>
-              </Alert>
-            )}
             {feedback && (
               <Alert variant={feedback.kind === "error" ? "destructive" : "default"}>
                 <AlertTitle>
@@ -221,11 +242,25 @@ export function CreateInvoiceForm({ viewerId }: CreateInvoiceFormProps) {
               onFileChange={handleFileChange}
               onClickSelectFile={() => fileInputRef.current?.click()}
             />
+            {displayedFormError && (
+              <Alert
+                ref={formErrorRef}
+                id="invoice-form-error"
+                tabIndex={-1}
+                variant="destructive"
+              >
+                <AlertTitle>No se pudo registrar la factura</AlertTitle>
+                <AlertDescription>{displayedFormError}</AlertDescription>
+              </Alert>
+            )}
           </FieldGroup>
         </form>
       </CardContent>
-      <CardFooter className="justify-end">
-        <Button type="submit" form="create-invoice-form" disabled={isFormBusy}>
+      <CardFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={clearForm} disabled={isFormBusy}>
+          Limpiar formulario
+        </Button>
+        <Button type="submit" form="create-invoice-form" className="w-full sm:w-auto" disabled={isFormBusy}>
           {isFormBusy ? <><Spinner data-icon="inline-start" />{isExtracting ? "Analizando PDF..." : "Registrando factura..."}</> : <><UploadSimpleIcon data-icon="inline-start" />Registrar factura</>}
         </Button>
       </CardFooter>

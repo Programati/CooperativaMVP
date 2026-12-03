@@ -39,27 +39,22 @@ export function AdminSidebar({ userName }: { userName: string }) {
       <aside
         aria-label="Navegación administrativa"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex h-dvh flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:sticky md:inset-y-auto md:left-auto md:top-0 md:z-auto md:h-screen md:w-64 md:shrink-0 md:transition-none",
-          isExpanded ? "w-64" : "w-14",
+          "fixed left-0 top-0 z-40 flex h-14 w-full flex-row border-b border-sidebar-border bg-sidebar text-sidebar-foreground transition-[height,width] duration-200 md:sticky md:inset-y-auto md:left-auto md:top-0 md:z-auto md:h-screen md:w-64 md:flex-col md:border-b-0 md:border-r md:shrink-0 md:transition-none",
+          isExpanded && "h-dvh w-64 flex-col border-b-0 border-r",
         )}
       >
         <div
           className={cn(
-            "flex border-b border-sidebar-border py-3",
+            "flex border-b border-sidebar-border",
             isExpanded
-              ? "items-center justify-between gap-2 px-4"
-              : "flex-col items-center gap-2 px-1 md:flex-row md:justify-start md:gap-3 md:px-4",
+              ? "h-14 flex-row items-center justify-between gap-2 px-4 md:h-auto md:py-3"
+              : "h-14 flex-row items-center justify-between gap-3 px-4 md:h-auto md:justify-start md:gap-3 md:py-3",
           )}
         >
           <Link
             href="/admin"
             onClick={closeOnMobile}
-            className={cn(
-              "flex min-w-0 items-center",
-              isExpanded
-                ? "gap-3"
-                : "justify-center md:justify-start md:gap-3",
-            )}
+            className="flex min-w-0 items-center gap-3"
           >
             <div className="grid size-9 shrink-0 place-items-center bg-sidebar-primary text-sidebar-primary-foreground">
               <BuildingsIcon
@@ -68,12 +63,7 @@ export function AdminSidebar({ userName }: { userName: string }) {
                 weight="regular"
               />
             </div>
-            <div
-              className={cn(
-                "min-w-0",
-                isExpanded ? "block" : "hidden md:block",
-              )}
-            >
+            <div className="min-w-0">
               <p className="truncate text-sm font-semibold">CooperativaMVP</p>
               <p className="text-xs text-muted-foreground">Administración</p>
             </div>
@@ -97,7 +87,7 @@ export function AdminSidebar({ userName }: { userName: string }) {
           </Button>
         </div>
 
-        <div className={cn("px-1 pt-2", isExpanded ? "px-3 md:px-4" : "md:px-4")}>
+        <div className={cn("hidden px-3 pt-2 md:block md:px-4", isExpanded && "block")}>
           <ThemeToggle />
         </div>
 
@@ -105,10 +95,8 @@ export function AdminSidebar({ userName }: { userName: string }) {
           id="admin-navigation"
           aria-label="Acciones administrativas"
           className={cn(
-            "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-3",
-            isExpanded
-              ? "px-3 md:px-4"
-              : "items-stretch px-1 md:px-4",
+            "hidden min-h-0 flex-1 flex-col gap-5 overflow-y-auto py-3 md:flex",
+            isExpanded ? "flex px-3 md:px-4" : "md:items-stretch md:px-4",
           )}
         >
           <div className="flex flex-col gap-2">
@@ -199,10 +187,10 @@ export function AdminSidebar({ userName }: { userName: string }) {
 
         <div
           className={cn(
-            "flex border-t border-sidebar-border py-3",
+            "hidden border-t border-sidebar-border py-3 md:flex",
             isExpanded
-              ? "items-center justify-between gap-3 px-4"
-              : "flex-col items-center gap-2 px-1 md:flex-row md:justify-between md:gap-3 md:px-4",
+              ? "flex items-center justify-between gap-3 px-4"
+              : "md:flex-col md:items-center md:gap-2 md:px-1 md:flex-row md:justify-between md:gap-3 md:px-4",
           )}
         >
           <div

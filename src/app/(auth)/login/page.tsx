@@ -17,7 +17,7 @@ export default function LoginPage() {
       <main className="flex flex-1 items-center justify-center bg-muted/40 p-4">
         <Card className="w-full max-w-sm">
           <CardHeader>
-            <CardTitle>Iniciar sesión</CardTitle>
+            <CardTitle as="h1">Iniciar sesión</CardTitle>
             <CardDescription>
               Ingresa con tu cuenta de la cooperativa
             </CardDescription>

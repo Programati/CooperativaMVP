@@ -31,7 +31,7 @@ function InvoiceCreationError({
 
 export default function CreateInvoicePage() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex min-w-0 w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">
           Registrar factura

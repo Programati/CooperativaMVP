@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition, type SubmitEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  CheckCircleIcon,
   UserCircleIcon,
   UserPlusIcon,
   UsersThreeIcon,
@@ -39,6 +40,7 @@ import type { FieldErrors } from "@/core/types/action-result";
 import { TemporaryPasswordCard } from "@/features/admin/components/temporary-password-card";
 import { adminUserQueryKeys } from "@/features/admin/users/queries";
 import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
+import { useFocusFirstInvalidField } from "@/hooks/use-focus-first-invalid-field";
 
 type UserRole = CreateUserInput["role"];
 
@@ -69,6 +71,8 @@ function CreateUserFormContent() {
   const [role, setRole] = useState<UserRole>("admin");
   const [values, setValues] = useState(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstInvalidField(formRef, Object.keys(fieldErrors).length > 0);
   const [createdUser, setCreatedUser] = useState<{
     email: string;
     temporaryPassword: string;
@@ -209,7 +213,7 @@ function CreateUserFormContent() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form id="create-user-form" onSubmit={handleSubmit} noValidate>
+        <form ref={formRef} id="create-user-form" onSubmit={handleSubmit} noValidate>
           <FieldGroup className="gap-6">
             {formError && <FieldError>{formError}</FieldError>}
 
@@ -226,7 +230,7 @@ function CreateUserFormContent() {
               >
                 <ToggleGroupItem
                   value="admin"
-                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto cursor-pointer"
+                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto cursor-pointer aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:ring-1 aria-pressed:ring-primary/30"
                 >
                   <UserCircleIcon data-icon="inline-start" weight="regular" />
                   <span className="flex flex-col items-start gap-0.5 text-left">
@@ -235,10 +239,18 @@ function CreateUserFormContent() {
                       Gestiona la cooperativa
                     </span>
                   </span>
+                  {role === "admin" && (
+                    <CheckCircleIcon
+                      aria-hidden="true"
+                      className="ml-auto text-primary"
+                      data-icon="inline-end"
+                      weight="fill"
+                    />
+                  )}
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="member"
-                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto cursor-pointer"
+                  className="h-auto min-h-14 w-full min-w-0 flex-1 justify-start whitespace-normal sm:w-auto cursor-pointer aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:ring-1 aria-pressed:ring-primary/30"
                 >
                   <UsersThreeIcon data-icon="inline-start" weight="regular" />
                   <span className="flex flex-col items-start gap-0.5 text-left">
@@ -247,6 +259,14 @@ function CreateUserFormContent() {
                       Accede a sus facturas
                     </span>
                   </span>
+                  {role === "member" && (
+                    <CheckCircleIcon
+                      aria-hidden="true"
+                      className="ml-auto text-primary"
+                      data-icon="inline-end"
+                      weight="fill"
+                    />
+                  )}
                 </ToggleGroupItem>
               </ToggleGroup>
             </FieldSet>

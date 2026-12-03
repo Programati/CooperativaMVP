@@ -2,15 +2,14 @@ import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { UserListItem } from "@/core/types/users/listUsers.types";
@@ -44,14 +43,14 @@ export function UserDetailDialog({
   const userDetail = userDetailQuery.data;
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Detalle de usuario</AlertDialogTitle>
-          <AlertDialogDescription>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Detalle de usuario</DialogTitle>
+          <DialogDescription>
             Información completa de la cuenta seleccionada.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         {userDetailQuery.isPending ? (
           <div className="flex flex-col gap-3 py-2">
@@ -131,19 +130,19 @@ export function UserDetailDialog({
           </dl>
         ) : null}
 
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cerrar</AlertDialogCancel>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
           {user ? (
-            <AlertDialogAction
+            <Button
               nativeButton={false}
-              onClick={() => onOpenChange(false)}
               render={<Link href={buildUserDetailHref(user.id, returnTo)} />}
+              onClick={() => onOpenChange(false)}
             >
               Editar usuario
-            </AlertDialogAction>
+            </Button>
           ) : null}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type SubmitEvent } from "react";
+import { useRef, useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -24,6 +24,7 @@ import { toFieldErrors } from "@/core/errors/zod-field-errors";
 import { changeTemporaryPasswordSchema } from "@/core/schemas/auth/changeTemporaryPassword.schema";
 import type { FieldErrors } from "@/core/types/action-result";
 import { useResetFormStateOnNavigation } from "@/hooks/use-reset-form-state-on-navigation";
+import { useFocusFirstInvalidField } from "@/hooks/use-focus-first-invalid-field";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 
 export function ChangeTemporaryPasswordForm() {
@@ -34,6 +35,8 @@ export function ChangeTemporaryPasswordForm() {
   const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] =
     useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstInvalidField(formRef, Object.keys(fieldErrors).length > 0);
   const [isPending, startTransition] = useTransition();
 
   useResetFormStateOnNavigation(() => {
@@ -92,7 +95,7 @@ export function ChangeTemporaryPasswordForm() {
   const confirmPasswordError = fieldErrors.confirmPassword?.[0];
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form ref={formRef} onSubmit={handleSubmit} noValidate>
       <FieldGroup>
         <Field data-invalid={Boolean(newPasswordError)}>
           <FieldLabel htmlFor="new-password">Nueva contraseña</FieldLabel>
